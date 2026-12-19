@@ -97,6 +97,7 @@ input,select{background:#000;border-color:var(--bd);color:#fff}
 <div id="toast" hidden></div>
 <script>window.CONFIG={SUPABASE_URL:"https://qclasusujzpacgjctnrm.supabase.co",SUPABASE_KEY:"sb_publishable_v01C83ThLuX2qLEuaOMTUA_zv5O1hcV",ADMIN_EMAIL:"yv.services.lda@gmail.com"};</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const h=(t,p,...c)=>{const e=document.createElement(t);for(const k in p||{}){const v=p[k];if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}c.flat().forEach(x=>e.append(x==null||x===false?'':x));return e};
@@ -208,6 +209,21 @@ function atividade(v){
     h('div',{class:'who'},h('b',{},x.action),h('span',{class:'mut'},x.detail||'')),
     h('div',{class:'when'},h('span',{class:'pill ok'},(x.by_email||'').split('@')[0]),h('span',{class:'mut'},d.toLocaleDateString('pt-PT')+' '+d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})))))});
 }
+async function exportXlsx(){
+  if(!window.XLSX){toast('A biblioteca do Excel não carregou. Recarregue a página.');return}
+  const pr=await sb.from('payments').select('paid_on,member_name,account_id,amount,months,by_email').order('paid_on',{ascending:false}).limit(10000);
+  const nm={};accs.forEach(a=>{nm[a.id]=a.name});
+  const mv=m=>Math.round(monthly(m));
+  const cl=all().map(({a,m,s})=>({'Conta':a.name,'Cliente':m.name||'','Nickname':m.nick||'','Telefone':m.phone||'','Valor mensal (MT)':mv(m),'Último pagamento':m.payDate||'','Próximo pagamento':m.next||'','Estado':s.t}));
+  const ex=accs.flatMap(a=>(a.past||[]).map(m=>({'Conta':a.name,'Cliente':m.name||'','Nickname':m.nick||'','Telefone':m.phone||'','Valor mensal (MT)':mv(m),'Data de saída':m.left||''})));
+  const ct=accs.map(a=>{const ms=a.members||[],rv=Math.round(ms.reduce((t,m)=>t+monthly(m),0)),c=+a.cost||0;
+    return{'Conta':a.name,'E-mail':a.email||'','Dia de pagamento':a.billDay||'','Localização':a.location||'','Lugares':ms.length+'/5','Receita mensal (MT)':rv,'Custo mensal (MT)':c,'Lucro (MT)':rv-c}});
+  const pg=(pr.error?[]:pr.data).map(p=>({'Data':p.paid_on,'Cliente':p.member_name||'','Conta':nm[p.account_id]||p.account_id||'','Valor (MT)':+p.amount,'Meses':p.months,'Registado por':(p.by_email||'').split('@')[0]}));
+  const wb=XLSX.utils.book_new();
+  [['Clientes',cl],['Ex-clientes',ex],['Contas',ct],['Pagamentos',pg]].forEach(([n,d])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d.length?d:[{}]),n));
+  XLSX.writeFile(wb,'YV_Services_'+TODAY+'.xlsx');
+  log('Exportação','Ficheiro Excel descarregado');
+}
 function histModal(m){
   const l=pays.filter(p=>p.member_id===m.id),ov=h('div',{class:'ov'}),close=()=>ov.remove();
   ov.append(h('div',{class:'dlg'},h('h3',{},'Histórico · '+(m.name||'cliente')),
@@ -230,6 +246,7 @@ function rowEl({a,m,s}){
 function painel(v){
   const rows=all();
   if(!accs.length){v.append(h('p',{class:'mut'},admin?'Ainda não há dados. Crie a primeira conta no separador Contas.':'Ainda não há dados. Peça ao administrador para criar as contas.'));return}
+  if(admin)v.append(h('div',{class:'acts'},btn('⬇ Exportar para Excel',exportXlsx,'pri')));
   const ov=rows.filter(r=>r.s.k==='atraso'),so=rows.filter(r=>r.s.k==='vence');
   const slots=accs.length*5,month=TODAY.slice(0,7);
   const rec=!payErr?pays.filter(p=>(p.paid_on||'').startsWith(month)&&p.paid_on<=TODAY).reduce((t,p)=>t+(+p.amount||0),0):rows.filter(r=>r.m.payDate&&r.m.payDate.startsWith(month)&&r.m.payDate<=TODAY).reduce((s,r)=>s+(+r.m.amount||0),0);
