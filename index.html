@@ -148,13 +148,15 @@ body{background:radial-gradient(900px 420px at 72% -6%,rgba(37,208,37,.16),trans
 @media(max-width:1000px){.g4{grid-template-columns:repeat(2,1fr)}.g21{grid-template-columns:1fr}}
 @media(max-width:820px){.app{display:block}.side{position:static;width:auto;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 8px;border-right:0;border-bottom:1px solid #123b16}.logo-img{max-width:120px;margin:0}.side nav{flex-direction:row;overflow-x:auto;flex:1 1 100%;margin:0}.side nav button{flex:1;white-space:nowrap;padding:9px 10px;font-size:14px;text-align:center}.sidebox,.sidefoot{display:none}.main{padding:12px}.user>div:last-child{display:none}}
 @media(max-width:520px){.g4{grid-template-columns:1fr}}
+.row.sent{opacity:.6}
+.nbadge{background:var(--red);color:#fff;border-radius:99px;font-size:11px;font-style:normal;padding:1px 7px;margin-left:6px}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="side">
 <img class="lg logo-img" alt="YV_Services">
-<nav id="nav"><button data-t="painel">🏠 Visão geral</button><button data-t="clientes">👥 Clientes</button><button data-t="contas">🎧 Contas</button><button data-t="atividade" id="navat" hidden>⚡ Atividade</button></nav>
+<nav id="nav"><button data-t="painel">🏠 Visão geral</button><button data-t="clientes">👥 Clientes</button><button data-t="contas">🎧 Contas</button><button data-t="lembretes">💬 Lembretes<i id="nl" class="nbadge" hidden></i></button><button data-t="atividade" id="navat" hidden>⚡ Atividade</button></nav>
 <div class="sidebox"><b>YV.services</b><span>Sempre contigo!</span></div>
 <div class="sidefoot">© 2026 YV.services<br>Todos os direitos reservados.</div>
 </aside>
@@ -196,6 +198,7 @@ const fmtD=s=>{if(!s)return'—';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y}
 const PRICE={1:120,3:345,6:690,12:1320};
 const PRMO={120:1,345:3,690:6,1320:12};
 const monthly=m=>{const a=+m.amount||0;return a/(m.mo||PRMO[a]||1)};
+const waNum=p=>{const d=(p||'').replace(/\D/g,'');return d.length===9?'258'+d:d};
 const money=n=>(Number(n)||0).toLocaleString('pt-PT')+' MT';
 const uid=()=>Math.random().toString(36).slice(2,9);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -269,7 +272,7 @@ function accModal(a){
 function armed(label,fn){const b=h('button',{class:'btn dng'},label);let on=false;
   b.addEventListener('click',async()=>{if(!on){on=true;b.textContent='Confirmar?';setTimeout(()=>{on=false;b.textContent=label},4000);return}await fn()});return b}
 function waLink(m,s){
-  const p=(m.phone||'').replace(/\D/g,'');if(p.length<8||(s.k!=='atraso'&&s.k!=='vence'))return null;
+  const p=waNum(m.phone);if(p.length<8||(s.k!=='atraso'&&s.k!=='vence'))return null;
   const n=m.name||'',v=money(monthly(m)||120);
   const t=s.k==='atraso'?'Olá '+n+', o pagamento do teu Spotify ('+v+') venceu a '+fmtD(m.next)+'. Podes regularizar hoje? Obrigado!':'Olá '+n+', lembrete: o teu Spotify ('+v+') vence a '+fmtD(m.next)+'. Obrigado!';
   return h('a',{class:'btn',href:'https://wa.me/'+p+'?text='+encodeURIComponent(t),target:'_blank',rel:'noopener'},'WhatsApp');
@@ -388,6 +391,30 @@ function painel(v){
     h('div',{class:'panel'},h('div',{class:'ph'},h('b',{},'💚 Saúde dos pagamentos'),h('span',{class:'pill ok'},Math.round(okn/tot*100)+'% em dia')),h('div',{class:'bar'},seg('ok',okn),seg('vence',so.length),seg('atraso',ov.length)),h('div',{class:'mut',style:'margin-top:8px'},okn+' em dia · '+so.length+' a vencer · '+ov.length+' em atraso')),
     h('div',{class:'panel'},h('div',{class:'ph'},h('b',{},'🚪 Clientes que saíram'),h('span',{class:'pill '+(lf[month]?'atraso':'ok')},(lf[month]||0)+' este mês')),h('div',{class:'mut'},lsum+' nos últimos 6 meses'),h('div',{class:'mut',style:'margin-top:6px'},k6.map(k=>MN[+k.slice(5)-1]+' '+(lf[k]||0)).join(' · ')))));
 }
+function remMsg(m,s){
+  const n=(m.name||'').split(' ')[0],v=money(monthly(m)||120),d=s.d;
+  if(d<0)return 'Olá '+n+'! 👋 Aqui é da YV.services. O teu Spotify Premium ('+v+') venceu a '+fmtD(m.next)+'. Podes regularizar hoje para continuares a ouvir sem interrupções? 🎧 Obrigado!';
+  if(d===0)return 'Olá '+n+'! 👋 Lembrete da YV.services: o teu Spotify Premium ('+v+') vence hoje ('+fmtD(m.next)+'). Podes confirmar o pagamento? 🎧 Obrigado!';
+  return 'Olá '+n+'! 👋 Lembrete da YV.services: o teu Spotify Premium ('+v+') vence '+(d===1?'amanhã':'em '+d+' dias')+' ('+fmtD(m.next)+'). 🎧 Obrigado!';
+}
+async function markRem(a,m){const c=clone(a),x=c.members.find(z=>z.id===m.id);if(!x)return;x.rem=TODAY;await saveAcc(c);log('Lembrete enviado',(m.name||'Sem nome')+' · '+a.name)}
+function remRow({a,m,s}){
+  const sent=m.rem===TODAY,num=waNum(m.phone);
+  const act=num.length<11?btn('Adicionar telefone',()=>clientModal(a,m)):
+    h('a',{class:'btn pri',href:'https://wa.me/'+num+'?text='+encodeURIComponent(remMsg(m,s)),target:'_blank',rel:'noopener',onclick:()=>{markRem(a,m)}},sent?'💬 Enviar de novo':'💬 Enviar no WhatsApp');
+  return h('div',{class:'row '+s.k+(sent?' sent':'')},
+    h('div',{class:'who'},h('b',{},m.name||'Sem nome'),h('span',{class:'mut'},[m.nick,a.name,m.phone].filter(Boolean).join(' · '))),
+    h('div',{class:'when'},h('span',{class:'pill '+(sent?'ok':s.k)},sent?'✓ Enviado hoje':s.t),h('span',{class:'mut'},fmtD(m.next)+' · '+money(monthly(m))+'/mês')),
+    h('div',{class:'acts'},act,btn('Pagou',()=>payModal(a,m))));
+}
+function lembretes(v){
+  const rows=all().filter(r=>r.s.d!=null&&r.s.d<=3);
+  const hj=rows.filter(r=>r.s.d===0),at=rows.filter(r=>r.s.d<0).sort((x,y)=>x.s.d-y.s.d),pr=rows.filter(r=>r.s.d>0).sort((x,y)=>x.s.d-y.s.d);
+  const pend=[...hj,...at].filter(r=>r.m.rem!==TODAY).length;
+  v.append(h('div',{class:'welcome'},h('div',{},h('div',{class:'wt'},'💬 Lembretes de hoje'),h('div',{class:'mut'},pend?pend+' por enviar. Toque em Enviar no WhatsApp e depois no botão de enviar da conversa.':'Tudo enviado por hoje. ✔'))));
+  if(!rows.length){v.append(h('p',{class:'mut'},'Sem vencimentos hoje, nem em atraso, nem nos próximos 3 dias.'));return}
+  [['Vencem hoje',hj],['Em atraso',at],['Próximos 3 dias',pr]].forEach(([t,l])=>{if(l.length){v.append(h('h2',{},t+' ('+l.length+')'));l.forEach(r=>v.append(remRow(r)))}});
+}
 function clientes(v){
   const q=$('#q').value.trim().toLowerCase(),f=$('#f').value;
   if(f==='saiu'){const pr=accs.flatMap(a=>(a.past||[]).map(m=>({a,m}))).filter(r=>!q||[r.m.name,r.m.nick,r.a.name].join(' ').toLowerCase().includes(q)).sort((x,y)=>(y.m.left||'')<(x.m.left||'')?-1:1);
@@ -413,12 +440,13 @@ function render(){
   $('#tools').hidden=tab!=='clientes';
   const v=$('#view');if(!loaded)return;
   const bc=all().filter(r=>r.s.k==='atraso'||r.s.k==='vence').length;$('#bn').textContent=bc;$('#bn').hidden=!bc;
-  v.replaceChildren();({painel,clientes,contas,atividade})[tab](v);
+  const pend=all().filter(r=>r.s.d!=null&&r.s.d<=0&&r.m.rem!==TODAY).length;$('#nl').textContent=pend;$('#nl').hidden=!pend;
+  v.replaceChildren();({painel,clientes,contas,lembretes,atividade})[tab](v);
 }
 document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.t;render();if(tab==='atividade')loadAct()}));
 function go(t,f){tab=t;$('#f').value=f||'';$('#q').value='';render();if(t==='atividade')loadAct()}
 $('#q').addEventListener('input',()=>{if(tab!=='clientes'){tab='clientes';$('#f').value=''}render()});
-$('#bell').addEventListener('click',()=>go('clientes',all().some(r=>r.s.k==='atraso')?'atraso':'vence'));$('#f').addEventListener('change',render);
+$('#bell').addEventListener('click',()=>go('lembretes'));$('#f').addEventListener('change',render);
 $('#addc').addEventListener('click',()=>clientModal(null,null));
 
 const{SUPABASE_URL,SUPABASE_KEY,ADMIN_EMAIL}=window.CONFIG;
