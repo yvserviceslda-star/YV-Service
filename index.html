@@ -84,6 +84,21 @@ input,select{background:#000;border-color:var(--bd);color:#fff}
 .mv{font-size:11px;color:var(--mut)}.ml{font-size:12px;text-transform:uppercase;color:var(--acx)}
 .fin{font-size:13px}.pos{color:var(--acx)}.neg{color:var(--red)}
 .row.saiu{border-left-color:var(--mut);opacity:.9}
+
+.land{position:fixed;inset:0;z-index:20;overflow:auto;display:flex;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));background:radial-gradient(ellipse at 50% -10%,rgba(37,208,37,.30),transparent 60%),#000}
+.lbox{width:100%;max-width:420px;margin:auto;text-align:center}
+.logo{width:64px;height:64px;margin:0 auto 8px;border:2px solid var(--ac);border-radius:50%;display:grid;place-items:center;color:var(--ac);font-size:26px;box-shadow:0 0 30px rgba(37,208,37,.45)}
+.land h1{font-size:54px;line-height:1;color:var(--ac);margin:4px 0}
+.tag{letter-spacing:3px;font-size:12px;color:var(--acx)}
+.lcard{margin-top:22px;text-align:left;background:#050805;border:1.5px solid var(--bd);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 0 40px rgba(37,208,37,.12)}
+.lcard h3{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:26px;color:#fff}
+.btn.big{padding:12px;font-size:16px;border-radius:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.chips span{border:1px solid var(--bd);border-radius:99px;padding:5px 12px;font-size:12px;color:var(--acx)}
+.foot{margin-top:28px;padding-top:16px;border-top:1px solid var(--bd);font-size:12px;color:var(--mut);text-align:center;line-height:1.55}
+.foot p{margin:6px 0}.foot b{color:var(--acx)}
+.welcome{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 14px}
+.wt{font-family:"Bebas Neue",Impact,sans-serif;font-size:30px;line-height:1.1}
 </style>
 </head>
 <body>
@@ -92,8 +107,17 @@ input,select{background:#000;border-color:var(--bd);color:#fff}
 <nav id="nav"><button data-t="painel">Painel</button><button data-t="clientes">Clientes</button><button data-t="contas">Contas</button><button data-t="atividade" id="navat" hidden>Atividade</button></nav>
 <div id="tools" hidden><input id="q" placeholder="Pesquisar nome, nickname, conta…"><select id="f"><option value="">Todos</option><option value="atraso">Em atraso</option><option value="vence">A vencer (7 dias)</option><option value="ok">Em dia</option><option value="saiu">Ex-clientes</option></select><button id="addc" class="btn pri">+ Novo cliente</button></div>
 <main id="view"><p class="mut">A ligar…</p></main>
+<footer class="foot"><p>A YV.services disponibiliza serviços de subscrição do Spotify, proporcionando acesso à tua música favorita, aos teus artistas preferidos e a playlists para todos os momentos. Qualidade, comodidade e preços acessíveis num só lugar.</p><p><b>YV.services — A tua música, ao teu ritmo.</b></p><p>© 2026 YV.services. Todos os direitos reservados.</p></footer>
 </div>
-<div id="login" class="ov"><div class="dlg"><h3>Entrar</h3><label>Utilizador ou e-mail<input id="le" type="text" autocapitalize="none" autocomplete="username"></label><label>Palavra-passe<input id="lp" type="password" autocomplete="current-password"></label><div id="lerr" class="err"></div><button id="lb" class="btn pri">Entrar</button></div></div>
+<div id="login" class="land"><div class="lbox">
+<div class="logo">▶</div><h1>YV_Services</h1><div class="tag">— MÚSICA SEM LIMITES —</div>
+<div class="lcard"><h3>Entrar no painel</h3>
+<label>Utilizador, telemóvel ou e-mail<input id="le" type="text" autocapitalize="none" autocomplete="username"></label>
+<label>Palavra-passe<input id="lp" type="password" autocomplete="current-password"></label>
+<div id="lerr" class="err"></div><button id="lb" class="btn pri big">Entrar</button><div class="mut" style="text-align:center">Acesso reservado à equipa.</div></div>
+<div class="chips"><span>Sem anúncios</span><span>Pulos ilimitados</span><span>Ouça offline</span></div>
+<footer class="foot"><p>A YV.services disponibiliza serviços de subscrição do Spotify, proporcionando acesso à tua música favorita, aos teus artistas preferidos e a playlists para todos os momentos. Qualidade, comodidade e preços acessíveis num só lugar.</p><p><b>YV.services — A tua música, ao teu ritmo.</b></p><p>© 2026 YV.services. Todos os direitos reservados.</p></footer>
+</div></div>
 <div id="toast" hidden></div>
 <script>window.CONFIG={SUPABASE_URL:"https://qclasusujzpacgjctnrm.supabase.co",SUPABASE_KEY:"sb_publishable_v01C83ThLuX2qLEuaOMTUA_zv5O1hcV",ADMIN_EMAIL:"yv.services.lda@gmail.com"};</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -246,8 +270,11 @@ function rowEl({a,m,s}){
 function painel(v){
   const rows=all();
   if(!accs.length){v.append(h('p',{class:'mut'},admin?'Ainda não há dados. Crie a primeira conta no separador Contas.':'Ainda não há dados. Peça ao administrador para criar as contas.'));return}
-  if(admin)v.append(h('div',{class:'acts'},btn('⬇ Exportar para Excel',exportXlsx,'pri')));
   const ov=rows.filter(r=>r.s.k==='atraso'),so=rows.filter(r=>r.s.k==='vence');
+  const hr=new Date().getHours(),gr=hr<12?'Bom dia':hr<19?'Boa tarde':'Boa noite';
+  const un=($('#who').textContent.split(' · ')[0]||'').split('@')[0],nome=/^[a-zà-ú]+$/i.test(un)?' '+un.charAt(0).toUpperCase()+un.slice(1):'';
+  v.append(h('div',{class:'welcome'},h('div',{},h('div',{class:'wt'},gr+nome+' 👋'),h('div',{class:'mut'},ov.length?ov.length+' cliente(s) em atraso a precisar de atenção.':'Tudo em dia. Bom trabalho!')),
+    admin&&btn('⬇ Exportar para Excel',exportXlsx,'pri')));
   const slots=accs.length*5,month=TODAY.slice(0,7);
   const rec=!payErr?pays.filter(p=>(p.paid_on||'').startsWith(month)&&p.paid_on<=TODAY).reduce((t,p)=>t+(+p.amount||0),0):rows.filter(r=>r.m.payDate&&r.m.payDate.startsWith(month)&&r.m.payDate<=TODAY).reduce((s,r)=>s+(+r.m.amount||0),0);
   const sum=l=>money(l.reduce((t,r)=>t+monthly(r.m),0));
@@ -338,7 +365,7 @@ async function onSession(s){
 sb.auth.onAuthStateChange((_e,s)=>{setTimeout(()=>onSession(s),0)});
 async function doLogin(){
   $('#lerr').textContent='';
-  const r=await sb.auth.signInWithPassword({email:(u=>u.includes('@')?u:u+'@example.com')($('#le').value.trim().toLowerCase()),password:$('#lp').value});
+  const r=await sb.auth.signInWithPassword({email:(u=>{if(u.includes('@'))return u;const d=u.replace(/[\s+\-()]/g,'');return(/^\d{9,12}$/.test(d)?d.replace(/^258(?=\d{9}$)/,''):u)+'@example.com'})($('#le').value.trim().toLowerCase()),password:$('#lp').value});
   if(r.error)$('#lerr').textContent='Utilizador ou palavra-passe incorretos.';
 }
 $('#lb').addEventListener('click',doLogin);
