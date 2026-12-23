@@ -268,7 +268,7 @@ async function saveAcc(a){
 function modal(title,fields,save){
   const ov=h('div',{class:'ov'}),inputs={};
   const body=fields.map(f=>{let i;
-    if(f.opts){i=h('select',{},...f.opts.map(o=>h('option',{value:o[0]},o[1])))}else if(f.ta){i=h('textarea',{rows:3,placeholder:f.ph||''})}else{i=h('input',{type:f.type||'text',placeholder:f.ph||''})}
+    if(f.opts){i=h('select',{},...f.opts.map(o=>h('option',{value:o[0]},o[1])))}else if(f.ta){i=h('textarea',{rows:3,placeholder:f.ph||''})}else{i=h('input',{type:f.type||'text',placeholder:f.ph||''});if(f.max){i.maxLength=f.max;i.inputMode='numeric'}}
     i.value=f.value==null?'':f.value;if(f.dis)i.disabled=true;inputs[f.k]=i;if(f.chg)i.addEventListener('change',()=>f.chg(inputs));return h('label',{},f.label,i)});
   const err=h('div',{class:'err'}),close=()=>ov.remove();
   ov.append(h('div',{class:'dlg'},h('h3',{},title),...body,err,h('div',{class:'acts'},btn('Cancelar',close),btn('Guardar',async()=>{
@@ -319,10 +319,11 @@ function accModal(a){
     {k:'email',label:'E-mail da conta',type:'email',value:a&&a.email},
     {k:'billDay',label:'Dia do mês em que a conta é paga',type:'number',value:a&&a.billDay},
     {k:'location',label:'Localização',value:a&&a.location},
-    {k:'cost',label:'Custo mensal da conta (MT)',type:'number',value:a&&a.cost}],
-  async o=>{if(!o.name)return'Indique o nome da conta.';
+    {k:'cost',label:'Custo mensal da conta (MT)',type:'number',value:a&&a.cost},
+    {k:'card',label:'Cartão usado para pagar (últimos 4 dígitos)',ph:'1234',max:4,value:a&&a.card}],
+  async o=>{if(!o.name)return'Indique o nome da conta.';if(o.card&&!/^\d{4}$/.test(o.card))return'Cartão: escreva só os últimos 4 dígitos.';
     const c=a?clone(a):{id:uid(),members:[],_new:true};
-    Object.assign(c,{name:o.name,email:o.email,billDay:+o.billDay||0,location:o.location,cost:+o.cost||0});if(!await saveAcc(c))return CONF;log(a?'Conta editada':'Conta criada',o.name)});
+    Object.assign(c,{name:o.name,email:o.email,billDay:+o.billDay||0,location:o.location,cost:+o.cost||0,card:o.card});if(!await saveAcc(c))return CONF;log(a?'Conta editada':'Conta criada',o.name)});
 }
 function armed(label,fn){const b=h('button',{class:'btn dng'},label);let on=false;
   b.addEventListener('click',async()=>{if(!on){on=true;b.textContent='Confirmar?';setTimeout(()=>{on=false;b.textContent=label},4000);return}await fn()});return b}
@@ -363,7 +364,7 @@ async function exportXlsxBasic(){
   const cl=all().map(({a,m,s})=>({'Conta':a.name,'Cliente':m.name||'','Nickname':m.nick||'','Telefone':m.phone||'','Valor mensal (MT)':mv(m),'Último pagamento':m.payDate||'','Próximo pagamento':m.next||'','Estado':s.t,'Pacote':planLabel(m),'Notas':m.note||''}));
   const ex=accs.flatMap(a=>(a.past||[]).map(m=>({'Conta':a.name,'Cliente':m.name||'','Nickname':m.nick||'','Telefone':m.phone||'','Valor mensal (MT)':mv(m),'Data de saída':m.left||''})));
   const ct=accs.map(a=>{const ms=a.members||[],rv=Math.round(ms.reduce((t,m)=>t+monthly(m),0)),c=+a.cost||0;
-    return{'Conta':a.name,'E-mail':a.email||'','Dia de pagamento':a.billDay||'','Localização':a.location||'','Lugares':ms.length+'/5','Receita mensal (MT)':rv,'Custo mensal (MT)':c,'Lucro (MT)':rv-c,'Estado':AST[accSt(a)][0],'Nota do estado':a.snote||''}});
+    return{'Conta':a.name,'E-mail':a.email||'','Dia de pagamento':a.billDay||'','Localização':a.location||'','Lugares':ms.length+'/5','Receita mensal (MT)':rv,'Custo mensal (MT)':c,'Lucro (MT)':rv-c,'Estado':AST[accSt(a)][0],'Nota do estado':a.snote||'','Cartão (últimos 4)':a.card||''}});
   const pg=(pr.error?[]:pr.data).map(p=>({'Data':p.paid_on,'Cliente':p.member_name||'','Conta':nm[p.account_id]||p.account_id||'','Valor (MT)':+p.amount,'Meses':p.months,'Registado por':(p.by_email||'').split('@')[0]}));
   const wb=XLSX.utils.book_new();
   [['Clientes',cl],['Ex-clientes',ex],['Contas',ct],['Pagamentos',pg]].forEach(([n,d])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d.length?d:[{}]),n));
@@ -514,7 +515,7 @@ function contas(v){
   accs.forEach(a=>{const ms=a.members||[];
     v.append(h('div',{class:'card'},
       h('div',{class:'ch'},h('b',{},a.name),h('span',{},accSt(a)!=='ativa'?h('span',{class:'pill '+AST[accSt(a)][1]},'⚠ '+AST[accSt(a)][0]):null,' ',h('span',{class:'pill '+(ms.length>=5?'ok':'vence')},ms.length+'/5 lugares'))),
-      h('div',{class:'mut'},[a.email,a.location,a.billDay?'Conta paga no dia '+a.billDay:''].filter(Boolean).join(' · ')),
+      h('div',{class:'mut'},[a.email,a.location,a.billDay?'Conta paga no dia '+a.billDay:'',a.card?'Cartão •••• '+a.card:''].filter(Boolean).join(' · ')),
       accWarn(a,ms),fin(a,ms),
       ...ms.map(m=>{const s=st(m);return h('div',{class:'mini'},h('span',{},(m.name||'Sem nome')+(m.nick?' ('+m.nick+')':'')+' ',planPill(m)),h('span',{class:'pill '+s.k},s.t))}),
       h('div',{class:'acts'},ms.length<5&&btn('+ Cliente',()=>clientModal(a,null)),btn('Estado',()=>statusModal(a)),admin&&btn('Editar conta',()=>accModal(a)),
@@ -572,8 +573,8 @@ async function exportXlsx(){
   const ref='J2:J'+(r-1),cf=(t,col,fc)=>({type:'expression',formulae:['NOT(ISERROR(SEARCH("'+t+'",$J2)))'],style:{fill:{type:'pattern',pattern:'solid',bgColor:{argb:col}},font:{bold:true,color:{argb:fc||'FF000000'}}}});
   ws.addConditionalFormatting({ref,rules:[cf('VENCE HOJE','FFFFFF00'),cf('NÃO PAGO','FFFF0000','FFFFFFFF'),cf('LIVRE','FFEDEDED','FF808080'),cf('SEM DATA','FFD9D9D9'),cf('PAGO','FF00B050')]});
   // --- outras folhas ---
-  table('Contas',[['Conta',14],['E-mail',34],['Dia de pagamento',16],['Localização',22],['Lugares',10],['Estado da conta',16],['Receita mensal',16],['Custo mensal',16],['Lucro',14],['Nota',34]],
-    accs.map(a=>{const ms=a.members||[],rv=Math.round(ms.reduce((t,m)=>t+monthly(m),0)),c=+a.cost||0;return[a.name,a.email||'',a.billDay?+a.billDay:'',a.location||'',ms.length+'/5',AST[accSt(a)][0],rv,c,rv-c,a.snote||'']}),{7:'#,##0 "MT"',8:'#,##0 "MT"',9:'#,##0 "MT";[Red]-#,##0 "MT"'});
+  table('Contas',[['Conta',14],['E-mail',34],['Dia de pagamento',16],['Localização',22],['Lugares',10],['Estado da conta',16],['Receita mensal',16],['Custo mensal',16],['Lucro',14],['Nota',34],['Cartão (últimos 4)',20]],
+    accs.map(a=>{const ms=a.members||[],rv=Math.round(ms.reduce((t,m)=>t+monthly(m),0)),c=+a.cost||0;return[a.name,a.email||'',a.billDay?+a.billDay:'',a.location||'',ms.length+'/5',AST[accSt(a)][0],rv,c,rv-c,a.snote||'',a.card||'']}),{7:'#,##0 "MT"',8:'#,##0 "MT"',9:'#,##0 "MT";[Red]-#,##0 "MT"'});
   table('Ex-clientes',[['Conta',14],['Cliente',26],['Nickname',22],['Telefone',18],['Pacote',14],['Valor pago',14],['Data de saída',16]],
     accs.flatMap(a=>(a.past||[]).map(m=>[a.name,m.name||'',m.nick||'',m.phone?fmtTel(m.phone):'',planLabel(m),+m.amount||0,dt(m.left)])).sort((x,y)=>String(x[1]).localeCompare(String(y[1]),'pt',{sensitivity:'base'})),{6:'#,##0 "MT"',7:'dd/mm/yyyy'});
   table('Pagamentos',[['Data',14],['Cliente',26],['Conta',14],['Pacote',14],['Valor pago',14],['Registado por',18]],
