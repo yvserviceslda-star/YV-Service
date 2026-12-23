@@ -200,7 +200,7 @@ html[data-theme=light] .dtile b,html[data-theme=light] .dtile .dm{color:var(--tx
 <div class="user"><div class="av" id="av">?</div><div><b id="un">—</b><span class="mut" id="us">Online</span></div></div>
 <button id="out" class="btn" hidden>Sair</button></div></div>
 <span id="who" hidden></span>
-<div id="tools" hidden><select id="f"><option value="">Todos</option><option value="atraso">Em atraso</option><option value="vence">A vencer (7 dias)</option><option value="ok">Em dia</option><option value="saiu">Ex-clientes</option></select><button id="addc" class="btn pri">+ Novo cliente</button><span class="legend"><span class="plan p1">1 mês</span><span class="plan p3">3 meses</span><span class="plan p6">6 meses</span><span class="plan p12">1 ano</span></span></div>
+<div id="tools" hidden><select id="f"><option value="">Todos</option><option value="atraso">Em atraso</option><option value="vence">A vencer (7 dias)</option><option value="ok">Em dia</option><option value="saiu">Ex-clientes</option></select><button id="addc" class="btn pri">+ Novo cliente</button><span class="legend"><span class="plan p1">Mensal</span><span class="plan p3">Trimestral</span><span class="plan p6">Semestral</span><span class="plan p12">Anual</span></span></div>
 <main id="view"><p class="mut">A ligar…</p></main>
 <footer class="foot"><p>A YV.services disponibiliza serviços de subscrição do Spotify, proporcionando acesso à tua música favorita, aos teus artistas preferidos e a playlists para todos os momentos. Qualidade, comodidade e preços acessíveis num só lugar.</p><p><b>YV.services — A tua música, ao teu ritmo.</b></p><p>© 2026 YV.services. Todos os direitos reservados.</p></footer>
 </div></div>
@@ -230,10 +230,11 @@ const daysTo=s=>Math.round((day(s)-day(TODAY))/864e5);
 const addM=(s,n)=>{const[y,m,d]=s.split('-').map(Number);const last=new Date(y,m+n,0).getDate();return iso(new Date(y,m-1+n,Math.min(d,last)))};
 const fmtD=s=>{if(!s)return'—';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const PRICE={1:120,3:345,6:690,12:1320};
+const PKG=[[1,'Mensal · 120 MT'],[3,'Trimestral · 345 MT'],[6,'Semestral · 690 MT'],[12,'Anual · 1.320 MT']];
 const PRMO={120:1,345:3,690:6,1320:12};
 const monthly=m=>{const a=+m.amount||0;return a/(m.mo||PRMO[a]||1)};
 const planOf=m=>{const a=+m.amount||0,mo=m.mo||PRMO[a]||1;return mo>=12?12:mo>=6?6:mo>=3?3:1};
-const PL={1:['1 mês','p1'],3:['3 meses','p3'],6:['6 meses','p6'],12:['1 ano','p12']};
+const PL={1:['Mensal','p1'],3:['Trimestral','p3'],6:['Semestral','p6'],12:['Anual','p12']};
 const planLabel=m=>PL[planOf(m)][0];
 const planPill=m=>h('span',{class:'plan '+PL[planOf(m)][1]},PL[planOf(m)][0]);
 const waNum=p=>{let d=String(p||'').split(/[\/,;|]|\se\s/i)[0].replace(/\D/g,'').replace(/^00/,'');if(d.length===10&&d[0]==='0')d=d.slice(1);if(d.length===9)return '258'+d;if(d.length===12&&d.startsWith('258'))return d;return d.length>=11&&d.length<=15?d:''};
@@ -263,27 +264,25 @@ function modal(title,fields,save){
 }
 function payModal(a,m){
   modal('Registar pagamento · '+(m.name||'cliente'),[
-    {k:'months',label:'Plano',opts:[[1,'1 mês · 120 MT'],[3,'3 meses · 345 MT (poupa 15)'],[6,'6 meses · 690 MT (poupa 30)'],[12,'1 ano · 1.320 MT (poupa 120)']],value:1,chg:f=>{f.amount.value=PRICE[f.months.value]}},
-    {k:'amount',label:'Valor pago (MT)',type:'number',value:120},
+    {k:'months',label:'Pacote que o cliente pagou',opts:PKG,value:planOf(m)},
     {k:'date',label:'Data do pagamento',type:'date',value:TODAY}],
-  async o=>{const amt=+o.amount;if(!(amt>0)||!o.date)return'Preencha o valor e a data.';
+  async o=>{const mo=+o.months,amt=PRICE[mo];if(!amt||!o.date)return'Escolha o pacote e a data.';
     const c=clone(a),x=c.members.find(z=>z.id===m.id);
-    const base=x.next&&x.next>=o.date?x.next:o.date;
-    x.payDate=o.date;x.amount=amt;x.mo=+o.months;x.next=addM(base,+o.months);await saveAcc(c);
-    const pr=await sb.from('payments').insert({account_id:a.id,member_id:m.id,member_name:m.name||'',amount:amt,months:+o.months,paid_on:o.date});
-    if(pr.error)toast('Pagamento guardado, mas o histórico falhou: '+pr.error.message);log('Pagamento',(m.name||'Sem nome')+' · '+money(amt)+' · '+o.months+' mês(es) · '+a.name);loadPay();
-    receiptModal({id:m.id,nome:m.name||'Cliente',valor:amt,meses:+o.months,data:o.date,ini:base,fim:x.next,por:$('#un').textContent})});
+    x.payDate=o.date;x.amount=amt;x.mo=mo;x.next=addM(o.date,mo);await saveAcc(c);
+    const pr=await sb.from('payments').insert({account_id:a.id,member_id:m.id,member_name:m.name||'',amount:amt,months:mo,paid_on:o.date});
+    if(pr.error)toast('Pagamento guardado, mas o histórico falhou: '+pr.error.message);log('Pagamento',(m.name||'Sem nome')+' · '+PL[mo][0]+' · '+money(amt)+' · '+a.name);loadPay();
+    receiptModal({id:m.id,nome:m.name||'Cliente',valor:amt,meses:mo,data:o.date,ini:o.date,fim:x.next,por:$('#un').textContent})});
 }
 function clientModal(a,m){
   if(m){
     modal('Editar cliente',[
       {k:'name',label:'Nome',value:m.name},{k:'nick',label:'Nickname no Spotify',value:m.nick},
       {k:'phone',label:'Telefone (ex.: 84 123 4567)',ph:'84 123 4567',value:m.phone?fmtTel(m.phone):''},
-      {k:'amount',label:'Valor mensal (MT)',type:'number',value:monthly(m)},
+      {k:'months',label:'Pacote',opts:PKG,value:planOf(m)},
       {k:'next',label:'Próximo pagamento',type:'date',value:m.next},
       {k:'note',label:'Notas do cliente',ta:true,value:m.note}],
     async o=>{const ph=o.phone?waNum(o.phone):'';if(o.phone&&!ph)return 'Telefone inválido. Use 9 dígitos, por exemplo 84 123 4567.';const c=clone(a),x=c.members.find(z=>z.id===m.id);
-      Object.assign(x,{name:o.name,nick:o.nick,phone:ph,amount:+o.amount||0,mo:1,next:o.next,note:o.note});await saveAcc(c);log('Cliente editado',o.name+' · '+a.name)});
+      Object.assign(x,{name:o.name,nick:o.nick,phone:ph,amount:PRICE[+o.months]||x.amount,mo:+o.months||1,next:o.next,note:o.note});await saveAcc(c);log('Cliente editado',o.name+' · '+a.name)});
     return;
   }
   const free=accs.filter(z=>(z.members||[]).length<5);
@@ -292,13 +291,13 @@ function clientModal(a,m){
     {k:'name',label:'Nome',value:''},{k:'nick',label:'Nickname no Spotify',value:''},
     {k:'phone',label:'Telefone (ex.: 84 123 4567)',ph:'84 123 4567',value:''},
     {k:'acc',label:'Conta',opts:free.map(z=>[z.id,z.name+' ('+(5-(z.members||[]).length)+' livres)']),value:(a&&free.some(z=>z.id===a.id)?a:free[0]).id},
-    {k:'amount',label:'Valor mensal (MT)',type:'number',value:120},
-    {k:'date',label:'Data do 1.º pagamento',type:'date',value:TODAY},
+    {k:'months',label:'Pacote que o cliente pagou',opts:PKG,value:1},
+    {k:'date',label:'Data do pagamento',type:'date',value:TODAY},
     {k:'note',label:'Notas do cliente',ta:true,value:''}],
   async o=>{if(!o.name)return'Indique o nome.';const ph=o.phone?waNum(o.phone):'';if(o.phone&&!ph)return'Telefone inválido. Use 9 dígitos, por exemplo 84 123 4567.';if(!o.date)return'Indique a data do pagamento.';
     const t=accs.find(z=>z.id===o.acc);if(!t||(t.members||[]).length>=5)return'Essa conta já está cheia.';
     const c=clone(t);c.members=c.members||[];
-    const nm={id:uid(),name:o.name,nick:o.nick,phone:ph,amount:+o.amount||0,mo:1,note:o.note,payDate:o.date,next:addM(o.date,1)};c.members.push(nm);await saveAcc(c);await sb.from('payments').insert({account_id:t.id,member_id:nm.id,member_name:nm.name,amount:nm.amount,months:1,paid_on:o.date});log('Novo cliente',nm.name+' · '+t.name);loadPay()});
+    const nm={id:uid(),name:o.name,nick:o.nick,phone:ph,amount:PRICE[+o.months]||120,mo:+o.months||1,note:o.note,payDate:o.date,next:addM(o.date,+o.months||1)};c.members.push(nm);await saveAcc(c);await sb.from('payments').insert({account_id:t.id,member_id:nm.id,member_name:nm.name,amount:nm.amount,months:nm.mo,paid_on:o.date});log('Novo cliente',nm.name+' · '+t.name);loadPay()});
 }
 function accModal(a){
   modal(a?'Editar conta':'Nova conta',[
@@ -550,7 +549,7 @@ function pdfFromJpeg(b64,w,h){
 }
 async function receiptModal(r){
   r.n='R'+r.data.replace(/-/g,'')+'-'+String(r.id||'0000').slice(-4).toUpperCase();
-  r.pacote=({1:'1 mês',3:'3 meses',6:'6 meses',12:'1 ano'})[r.meses]||r.meses+' meses';
+  r.pacote=({1:'Mensal',3:'Trimestral',6:'Semestral',12:'Anual'})[r.meses]||r.meses+' meses';
   const cv=await receiptCanvas(r),ov=h('div',{class:'ov'}),close=()=>ov.remove(),base='Recibo-'+(r.nome||'cliente').replace(/\s+/g,'-')+'-'+r.data;
   const png=()=>cv.toBlob(b=>dl(b,base+'.png'),'image/png');
   const pdf=()=>dl(pdfFromJpeg(cv.toDataURL('image/jpeg',.92).split(',')[1],cv.width,cv.height),base+'.pdf');
