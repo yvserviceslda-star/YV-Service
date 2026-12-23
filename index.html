@@ -835,8 +835,17 @@ async function onSession(s){
 sb.auth.onAuthStateChange((_e,s)=>{setTimeout(()=>onSession(s),0)});
 async function doLogin(){
   $('#lerr').textContent='';
-  const r=await sb.auth.signInWithPassword({email:(u=>{if(u.includes('@'))return u;const d=u.replace(/[\s+\-()]/g,'');return(/^\d{9,12}$/.test(d)?d.replace(/^258(?=\d{9}$)/,''):u)+'@example.com'})($('#le').value.trim().toLowerCase()),password:$('#lp').value});
-  if(r.error)$('#lerr').textContent='Utilizador ou palavra-passe incorretos.';
+  const u=$('#le').value.trim().toLowerCase(),password=$('#lp').value;
+  const fail=()=>{$('#lerr').textContent='Utilizador ou palavra-passe incorretos.'};
+  if(u.includes('@')){const r=await sb.auth.signInWithPassword({email:u,password});if(r.error)fail();return}
+  // número ou nome de utilizador ligado a um e-mail (função "entrar")
+  const f=await sb.functions.invoke('entrar',{body:{id:u,password}});
+  if(!f.error&&f.data&&f.data.access_token){const r=await sb.auth.setSession(f.data);if(r.error)fail();return}
+  // contas antigas do tipo numero@example.com ou nome@example.com
+  const d=u.replace(/[\s+\-()]/g,'');
+  const email=(/^\d{9,12}$/.test(d)?d.replace(/^258(?=\d{9}$)/,''):u)+'@example.com';
+  const r=await sb.auth.signInWithPassword({email,password});
+  if(r.error)fail();
 }
 $('#lb').addEventListener('click',doLogin);
 $('#lp').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
