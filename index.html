@@ -269,6 +269,7 @@ async function saveAcc(a){
 function modal(title,fields,save){
   const ov=h('div',{class:'ov'}),inputs={};
   const body=fields.map(f=>{let i;
+    if(f.info)return h('p',{class:'mut',style:'white-space:pre-line'},f.info);
     if(f.opts){i=h('select',{},...f.opts.map(o=>h('option',{value:o[0]},o[1])))}else if(f.ta){i=h('textarea',{rows:3,placeholder:f.ph||''})}else{i=h('input',{type:f.type||'text',placeholder:f.ph||''});if(f.max){i.maxLength=f.max;i.inputMode='numeric'}}
     i.value=f.value==null?'':f.value;if(f.dis)i.disabled=true;inputs[f.k]=i;if(f.chg)i.addEventListener('change',()=>f.chg(inputs));return h('label',{},f.label,i)});
   const err=h('div',{class:'err'}),close=()=>ov.remove();
@@ -277,6 +278,35 @@ function modal(title,fields,save){
     const e=await save(o);if(e)err.textContent=e;else close()},'pri'))));
   ov.addEventListener('click',e=>{if(e.target===ov)close()});document.body.append(ov);
 }
+// ===== revendedores (mesmo nome) e pesquisa sem acentos =====
+const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+function dist(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+function hit(q,fields,fuzzy){const hay=norm(fields.join(' ')),words=hay.split(' '),dg=q.replace(/[\s+\-()]/g,'');
+  if(/^\d+$/.test(dg)&&hay.includes(dg))return true;
+  return norm(q).split(' ').every(w=>{if(hay.includes(w))return true;if(!fuzzy||w.length<4||/\d/.test(w))return false;const max=w.length>6?2:1;
+    return words.some(t=>dist(w,t)<=max||dist(w,t.slice(0,w.length))<=max)})}
+function find(list,q,get){if(!q)return{l:list,near:false};const ex=list.filter(r=>hit(q,get(r),false));if(ex.length)return{l:ex,near:false};const l=list.filter(r=>hit(q,get(r),true));return{l,near:l.length>0}}
+const sameName=(name,skip)=>{const k=norm(name);return k?accs.flatMap(a=>(a.members||[]).map(m=>({a,m}))).filter(x=>x.m.id!==skip&&norm(x.m.name)===k):[]};
+const phonesOf=name=>{const k=norm(name);return k?[...new Set(accs.flatMap(a=>[...(a.members||[]),...(a.past||[])]).filter(m=>norm(m.name)===k&&m.phone).map(m=>waNum(m.phone)).filter(Boolean))]:[]};
+function suggestPhone(inp){const i=inp.phone,L=phonesOf(inp.name.value),lab=i.parentNode;
+  lab.querySelector('datalist')?.remove();lab.querySelector('small')?.remove();
+  if(i.dataset.auto&&i.value===i.dataset.auto)i.value='';
+  if(!L.length)return;
+  if(L.length===1){if(!i.value){i.value=i.dataset.auto=fmtTel(L[0]);lab.append(h('small',{class:'mut'},'Número preenchido a partir de outro cliente com este nome.'))}return}
+  i.setAttribute('list','tels');lab.append(h('datalist',{id:'tels'},...L.map(p=>h('option',{value:fmtTel(p)}))),h('small',{class:'mut'},'Este nome tem vários números: '+L.map(fmtTel).join(' ou ')+'. Escolhe o certo.'))}
+async function setPhones(list){const by={};list.forEach(x=>{(by[x.a.id]=by[x.a.id]||{})[x.m.id]=x.ph});let n=0;
+  for(const id in by){const a=accs.find(z=>z.id===id);if(!a)continue;const c=clone(a);let k=0;(c.members||[]).forEach(m=>{if(by[id][m.id]){m.phone=by[id][m.id];k++}});if(k&&await saveAcc(c))n+=k}
+  if(n){log('Números actualizados',n+' cliente(s)');toast(n+' número(s) actualizado(s).')}}
+function offerPhone(name,ph,id){const o=sameName(name,id).filter(x=>waNum(x.m.phone||'')!==ph);if(!o.length)return;
+  const empty=o.filter(x=>!x.m.phone);
+  modal('Aplicar o número aos outros?',[
+    {info:'Outros clientes com o nome "'+name+'":\n'+o.slice(0,12).map(x=>x.a.name+' · '+(x.m.phone?fmtTel(x.m.phone):'sem número')).join('\n')+(o.length>12?'\n… e mais '+(o.length-12):'')},
+    {k:'how',label:'Aplicar '+fmtTel(ph)+' a',opts:[...(empty.length?[['vazios','Só os que não têm número ('+empty.length+')']]:[]),['nao','Nenhum'],['todos','Todos ('+o.length+'), substituindo os números']],value:empty.length?'vazios':'nao'}],
+  async v=>{if(v.how!=='nao')await setPhones((v.how==='todos'?o:empty).map(x=>({...x,ph})))})}
+function missingPhones(){return accs.flatMap(a=>(a.members||[]).map(m=>({a,m}))).filter(x=>!x.m.phone).map(x=>({...x,L:phonesOf(x.m.name)})).filter(x=>x.L.length)}
+function fillModal(){const all_=missingPhones(),ok=all_.filter(x=>x.L.length===1).map(x=>({...x,ph:x.L[0]})),many=[...new Set(all_.filter(x=>x.L.length>1).map(x=>x.m.name))];
+  modal('Preencher números em falta',[{info:(ok.length?'Vão ser preenchidos:\n'+ok.slice(0,12).map(x=>x.m.name+' · '+x.a.name+' · '+fmtTel(x.ph)).join('\n')+(ok.length>12?'\n… e mais '+(ok.length-12):''):'Nada para preencher automaticamente.')+(many.length?'\n\nCom vários números (edita à mão): '+many.join(', '):'')}],
+  async()=>{await setPhones(ok)})}
 function payModal(a,m){
   modal('Registar pagamento · '+(m.name||'cliente'),[
     {k:'months',label:'Pacote que o cliente pagou',opts:PKG,value:planOf(m)},
@@ -291,19 +321,19 @@ function payModal(a,m){
 function clientModal(a,m){
   if(m){
     modal('Editar cliente',[
-      {k:'name',label:'Nome',value:m.name},{k:'nick',label:'Nickname no Spotify',value:m.nick},
+      {k:'name',label:'Nome',value:m.name,chg:suggestPhone},{k:'nick',label:'Nickname no Spotify',value:m.nick},
       {k:'phone',label:'Telefone (ex.: 84 123 4567)',ph:'84 123 4567',value:m.phone?fmtTel(m.phone):''},
       {k:'months',label:'Pacote',opts:PKG,value:planOf(m)},
       {k:'next',label:'Próximo pagamento',type:'date',value:m.next},
       {k:'note',label:'Notas do cliente',ta:true,value:m.note}],
     async o=>{const ph=o.phone?waNum(o.phone):'';if(o.phone&&!ph)return 'Telefone inválido. Use 9 dígitos, por exemplo 84 123 4567.';const c=clone(a),x=c.members.find(z=>z.id===m.id);
-      if(!x)return CONF;Object.assign(x,{name:o.name,nick:o.nick,phone:ph,amount:PRICE[+o.months]||x.amount,mo:+o.months||1,next:o.next,note:o.note});if(!await saveAcc(c))return CONF;log('Cliente editado',o.name+' · '+a.name)});
+      if(!x)return CONF;Object.assign(x,{name:o.name,nick:o.nick,phone:ph,amount:PRICE[+o.months]||x.amount,mo:+o.months||1,next:o.next,note:o.note});if(!await saveAcc(c))return CONF;log('Cliente editado',o.name+' · '+a.name);if(ph&&(ph!==waNum(m.phone||'')||norm(o.name)!==norm(m.name)))offerPhone(o.name,ph,m.id)});
     return;
   }
   const free=accs.filter(z=>(z.members||[]).length<5);
   if(!free.length){toast('Sem lugares livres. Crie uma conta nova em Contas.');return}
   modal('Novo cliente',[
-    {k:'name',label:'Nome',value:''},{k:'nick',label:'Nickname no Spotify',value:''},
+    {k:'name',label:'Nome',value:'',chg:suggestPhone},{k:'nick',label:'Nickname no Spotify',value:''},
     {k:'phone',label:'Telefone (ex.: 84 123 4567)',ph:'84 123 4567',value:''},
     {k:'acc',label:'Conta',opts:free.map(z=>[z.id,z.name+' ('+(5-(z.members||[]).length)+' livres)']),value:(a&&free.some(z=>z.id===a.id)?a:free[0]).id},
     {k:'months',label:'Pacote que o cliente pagou',opts:PKG,value:1},
@@ -312,7 +342,7 @@ function clientModal(a,m){
   async o=>{if(!o.name)return'Indique o nome.';const ph=o.phone?waNum(o.phone):'';if(o.phone&&!ph)return'Telefone inválido. Use 9 dígitos, por exemplo 84 123 4567.';if(!o.date)return'Indique a data do pagamento.';
     const t=accs.find(z=>z.id===o.acc);if(!t||(t.members||[]).length>=5)return'Essa conta já está cheia.';
     const c=clone(t);c.members=c.members||[];
-    const nm={id:uid(),name:o.name,nick:o.nick,phone:ph,amount:PRICE[+o.months]||120,mo:+o.months||1,note:o.note,payDate:o.date,next:addM(o.date,+o.months||1)};c.members.push(nm);if(!await saveAcc(c))return CONF;await sb.from('payments').insert({account_id:t.id,member_id:nm.id,member_name:nm.name,amount:nm.amount,months:nm.mo,paid_on:o.date});log('Novo cliente',nm.name+' · '+t.name);loadPay()});
+    const nm={id:uid(),name:o.name,nick:o.nick,phone:ph,amount:PRICE[+o.months]||120,mo:+o.months||1,note:o.note,payDate:o.date,next:addM(o.date,+o.months||1)};c.members.push(nm);if(!await saveAcc(c))return CONF;await sb.from('payments').insert({account_id:t.id,member_id:nm.id,member_name:nm.name,amount:nm.amount,months:nm.mo,paid_on:o.date});log('Novo cliente',nm.name+' · '+t.name);loadPay();if(ph)offerPhone(nm.name,ph,nm.id)});
 }
 function accModal(a){
   modal(a?'Editar conta':'Nova conta',[
@@ -504,10 +534,13 @@ function clientes(v){
   const q=$('#q').value.trim().toLowerCase(),f=$('#f').value,fp=$('#fp').value,fa=$('#fa').value,fs=$('#fs').value;
   const nm=(x,y)=>((x.m.name||'\uffff')).localeCompare(y.m.name||'\uffff','pt',{sensitivity:'base'});
   const okF=r=>(!fp||planOf(r.m)===+fp)&&(!fa||r.a.id===fa);
-  if(f==='saiu'){const pr=accs.flatMap(a=>(a.past||[]).map(m=>({a,m}))).filter(r=>okF(r)&&(!q||[r.m.name,r.m.nick,r.a.name].join(' ').toLowerCase().includes(q)));
+  if(f==='saiu'){const F=find(accs.flatMap(a=>(a.past||[]).map(m=>({a,m}))).filter(okF),q,r=>[r.m.name,r.m.nick,r.m.phone,r.a.name]),pr=F.l;
+    if(F.near)v.append(h('div',{class:'mut'},'Não há resultado exacto. Resultados parecidos:'));
     pr.sort(fs==='venc'?(x,y)=>(y.m.left||'')<(x.m.left||'')?-1:1:nm);
     v.append(h('div',{class:'mut'},pr.length+' ex-cliente(s)'+(fs==='venc'?' · mais recentes primeiro':' · por ordem alfabética')),...pr.map(pastEl));return}
-  const rows=all().filter(r=>(!f||r.s.k===f)&&okF(r)&&(!q||[r.m.name,r.m.nick,r.m.phone,r.a.name].join(' ').toLowerCase().includes(q)));
+  const F=find(all().filter(r=>(!f||r.s.k===f)&&okF(r)),q,r=>[r.m.name,r.m.nick,r.m.phone,r.a.name]),rows=F.l;
+  if(F.near)v.append(h('div',{class:'mut'},'Não há resultado exacto. Resultados parecidos:'));
+  const falta=missingPhones().filter(x=>x.L.length===1).length;if(falta)v.append(h('div',{class:'acts'},btn('📱 Preencher '+falta+' número(s) em falta',fillModal)));
   rows.sort(fs==='venc'?(x,y)=>(x.s.d==null?9999:x.s.d)-(y.s.d==null?9999:y.s.d)||nm(x,y):nm);
   v.append(h('div',{class:'mut'},rows.length+' cliente(s)'+(fs==='venc'?' · por data de vencimento':' · por ordem alfabética')),...rows.map(rowEl));
 }
