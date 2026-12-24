@@ -188,13 +188,14 @@ html[data-theme=light] .dtile b,html[data-theme=light] .dtile .dm{color:var(--tx
 .mini{flex-wrap:wrap}
 .accwarn{border:1px solid var(--amb);background:var(--ambb);color:var(--amb);border-radius:10px;padding:8px 10px;font-size:13px;display:flex;flex-direction:column;gap:2px}
 #tools select{max-width:100%}
+.av{overflow:hidden;flex:none}.av img{width:100%;height:100%;object-fit:cover;display:block}.user{cursor:pointer}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="side">
 <img class="lg logo-img" alt="YV_Services">
-<nav id="nav"><button data-t="painel">🏠 Visão geral</button><button data-t="clientes">👥 Clientes</button><button data-t="contas">🎧 Contas</button><button data-t="lembretes">💬 Lembretes<i id="nl" class="nbadge" hidden></i></button><button data-t="atividade" id="navat" hidden>⚡ Atividade</button><button data-t="definicoes" id="navdf" hidden>⚙ Definições</button></nav>
+<nav id="nav"><button data-t="painel">🏠 Visão geral</button><button data-t="clientes">👥 Clientes</button><button data-t="contas">🎧 Contas</button><button data-t="lembretes">💬 Lembretes<i id="nl" class="nbadge" hidden></i></button><button data-t="atividade" id="navat" hidden>⚡ Actividade</button><button data-t="equipa" id="naveq" hidden>🧑‍🤝‍🧑 Equipa</button><button data-t="perfil">👤 O meu perfil</button><button data-t="definicoes" id="navdf" hidden>⚙ Definições</button></nav>
 <div class="sidebox"><b>YV.services</b><span>Sempre contigo!</span></div>
 <div class="sidefoot">© 2026 YV.services<br>Todos os direitos reservados.</div>
 </aside>
@@ -214,7 +215,7 @@ html[data-theme=light] .dtile b,html[data-theme=light] .dtile .dm{color:var(--tx
 <label>Utilizador, telemóvel ou e-mail<input id="le" type="text" autocapitalize="none" autocomplete="username"></label>
 <label>Palavra-passe<input id="lp" type="password" autocomplete="current-password"></label>
 <div id="lerr" class="err"></div><button id="lb" class="btn pri big">Entrar</button><div class="mut" style="text-align:center">Acesso reservado à equipa.</div></div>
-<div class="chips"><span>Sem anúncios</span><span>Pulos ilimitados</span><span>Ouça offline</span></div>
+<div class="chips"><span>Sem anúncios</span><span>Saltos ilimitados</span><span>Ouve offline</span></div>
 <footer class="foot"><p>A YV.services disponibiliza serviços de subscrição do Spotify, proporcionando acesso à tua música favorita, aos teus artistas preferidos e a playlists para todos os momentos. Qualidade, comodidade e preços acessíveis num só lugar.</p><p><b>YV.services — A tua música, ao teu ritmo.</b></p><p>© 2026 YV.services. Todos os direitos reservados.</p></footer>
 </div></div>
 <div id="toast" hidden></div>
@@ -253,7 +254,7 @@ const all=()=>accs.flatMap(a=>(a.members||[]).map(m=>({a,m,s:st(m)})));
 const btn=(l,f,c)=>h('button',{class:'btn '+(c||''),onclick:f},l);
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{e.hidden=true},4000)}
 function msg(t){$('#view').replaceChildren(h('p',{class:'mut'},t))}
-const CONF='Esta conta foi alterada por outra pessoa. Os dados já foram atualizados: feche e repita a alteração.';
+const CONF='Esta conta foi alterada por outra pessoa. Os dados já foram actualizados: feche e repita a alteração.';
 async function saveAcc(a){
   const{id,_v,_new,...rest}=a,now=new Date().toISOString();
   let q;
@@ -261,7 +262,7 @@ async function saveAcc(a){
   else{q=sb.from('accounts').update({data:rest,updated_at:now}).eq('id',id);q=_v?q.eq('updated_at',_v):q.is('updated_at',null);q=q.select('id')}
   const r=await q;
   if(r.error){toast('Não foi possível guardar: '+r.error.message);return false}
-  if(!r.data||!r.data.length){toast('⚠ Outra pessoa alterou esta conta ao mesmo tempo. Os dados foram atualizados: confirme e repita a alteração.');await load();return false}
+  if(!r.data||!r.data.length){toast('⚠ Outra pessoa alterou esta conta ao mesmo tempo. Os dados foram actualizados: confirme e repita a alteração.');await load();return false}
   await load();return true;
 }
 
@@ -331,27 +332,27 @@ function waLink(m,s,lb){const p=waNum(m.phone);if(!p)return null;return h('a',{c
 const log=(action,detail)=>{sb.from('activity').insert({action,detail}).then(()=>{},()=>{})};
 async function leave(a,m){const c=clone(a);c.members=c.members.filter(z=>z.id!==m.id);c.past=c.past||[];c.past.push({...m,left:TODAY});if(!await saveAcc(c))return;log('Cliente saiu',(m.name||'Sem nome')+' · '+a.name)}
 async function rejoin(a,m){if((a.members||[]).length>=5){toast('Sem lugar livre nesta conta.');return}
-  const c=clone(a);c.past=(c.past||[]).filter(z=>z.id!==m.id);const{left,...r}=m;c.members=c.members||[];c.members.push({...r,next:TODAY});if(!await saveAcc(c))return;log('Cliente reativado',(m.name||'Sem nome')+' · '+a.name)}
+  const c=clone(a);c.past=(c.past||[]).filter(z=>z.id!==m.id);const{left,...r}=m;c.members=c.members||[];c.members.push({...r,next:TODAY});if(!await saveAcc(c))return;log('Cliente reactivado',(m.name||'Sem nome')+' · '+a.name)}
 async function purge(a,m){const c=clone(a);c.past=(c.past||[]).filter(z=>z.id!==m.id);if(!await saveAcc(c))return;log('Ex-cliente apagado',(m.name||'Sem nome')+' · '+a.name)}
 function pastEl({a,m}){
   return h('div',{class:'row saiu'},
     h('div',{class:'who'},h('b',{},m.name||'Sem nome'),h('span',{class:'mut'},[m.nick,a.name].filter(Boolean).join(' · '))),
     h('div',{class:'when'},h('span',{class:'pill novo'},'Saiu '+fmtD(m.left)),h('span',{class:'mut'},money(monthly(m))+'/mês')),
-    h('div',{class:'acts'},btn('Reativar',()=>rejoin(a,m),'pri'),btn('Histórico',()=>histModal(m)),admin&&armed('Apagar',()=>purge(a,m))));
+    h('div',{class:'acts'},btn('Reactivar',()=>rejoin(a,m),'pri'),btn('Histórico',()=>histModal(m)),admin&&armed('Apagar',()=>purge(a,m))));
 }
 let acts=[],actErr=false;
 async function loadAct(){const r=await sb.from('activity').select('at,by_email,action,detail').order('at',{ascending:false}).limit(500);actErr=!!r.error;acts=r.error?[]:r.data;if(tab==='atividade')render()}
 let actF='todas';
 function atividade(v){
-  if(actErr){v.append(h('p',{class:'mut'},'Registo ainda não ativado. Corra o ficheiro atividade.sql no Supabase.'));return}
-  const isIn=x=>x.action==='Entrada no painel'||x.action==='Saída do painel',who=x=>(x.by_email||'?').split('@')[0];
+  if(actErr){v.append(h('p',{class:'mut'},'Registo ainda não activado. Corra o ficheiro atividade.sql no Supabase.'));return}
+  const isIn=x=>x.action==='Entrada no painel'||x.action==='Saída do painel',who=x=>nameOf(x.by_email);
   const fmtT=d=>{const t=new Date(d);return(t.toDateString()===new Date().toDateString()?'hoje':t.toLocaleDateString('pt-PT'))+' às '+t.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})};
   const last={};acts.filter(x=>x.action==='Entrada no painel').forEach(x=>{const k=who(x);if(!last[k]||x.at>last[k].at)last[k]=x});
   v.append(h('div',{class:'seg2',style:'margin-bottom:10px;align-self:flex-start'},...[['todas','Tudo'],['entradas','🔐 Entradas e saídas']].map(([k,l])=>h('button',{class:k===actF?'on':'',onclick:()=>{actF=k;render()}},l))));
   v.append(h('div',{class:'panel',style:'margin-bottom:12px'},h('div',{class:'ph'},h('b',{},'🔐 Último acesso de cada pessoa')),
     ...(Object.keys(last).length?Object.entries(last).sort((a,b)=>b[1].at>a[1].at?1:-1).map(([k,x])=>h('div',{class:'mini'},h('b',{},k),h('span',{class:'mut'},fmtT(x.at)+(x.detail?' · '+x.detail:'')))):[h('p',{class:'mut'},'Ainda sem entradas registadas. A partir de agora, cada entrada no painel fica aqui.')])));
   const L=actF==='entradas'?acts.filter(isIn):acts;
-  v.append(h('div',{class:'mut'},'Últimas '+L.length+' ações. Só o administrador vê esta página.'));
+  v.append(h('div',{class:'mut'},'Últimas '+L.length+' acções. Só o administrador vê esta página.'));
   L.forEach(x=>{const d=new Date(x.at);v.append(h('div',{class:'row'},
     h('div',{class:'who'},h('b',{},(x.action==='Entrada no painel'?'🔐 ':x.action==='Saída do painel'?'🚪 ':'')+x.action),h('span',{class:'mut'},x.detail||'')),
     h('div',{class:'when'},h('span',{class:'pill ok'},who(x)),h('span',{class:'mut'},d.toLocaleDateString('pt-PT')+' '+d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit',second:'2-digit'})))))});
@@ -365,7 +366,7 @@ async function exportXlsxBasic(){
   const ex=accs.flatMap(a=>(a.past||[]).map(m=>({'Conta':a.name,'Cliente':m.name||'','Nickname':m.nick||'','Telefone':m.phone||'','Valor mensal (MT)':mv(m),'Data de saída':m.left||''})));
   const ct=accs.map(a=>{const ms=a.members||[],rv=Math.round(ms.reduce((t,m)=>t+monthly(m),0)),c=+a.cost||0;
     return{'Conta':a.name,'E-mail':a.email||'','Dia de pagamento':a.billDay||'','Localização':a.location||'','Lugares':ms.length+'/5','Receita mensal (MT)':rv,'Custo mensal (MT)':c,'Lucro (MT)':rv-c,'Estado':AST[accSt(a)][0],'Nota do estado':a.snote||'','Cartão (últimos 4)':a.card||''}});
-  const pg=(pr.error?[]:pr.data).map(p=>({'Data':p.paid_on,'Cliente':p.member_name||'','Conta':nm[p.account_id]||p.account_id||'','Valor (MT)':+p.amount,'Meses':p.months,'Registado por':(p.by_email||'').split('@')[0]}));
+  const pg=(pr.error?[]:pr.data).map(p=>({'Data':p.paid_on,'Cliente':p.member_name||'','Conta':nm[p.account_id]||p.account_id||'','Valor (MT)':+p.amount,'Meses':p.months,'Registado por':nameOf(p.by_email)}));
   const wb=XLSX.utils.book_new();
   [['Clientes',cl],['Ex-clientes',ex],['Contas',ct],['Pagamentos',pg]].forEach(([n,d])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d.length?d:[{}]),n));
   XLSX.writeFile(wb,'YV_Services_'+TODAY+'.xlsx');
@@ -374,7 +375,7 @@ async function exportXlsxBasic(){
 function histModal(m){
   const l=pays.filter(p=>p.member_id===m.id),ov=h('div',{class:'ov'}),close=()=>ov.remove();
   ov.append(h('div',{class:'dlg'},h('h3',{},'Histórico · '+(m.name||'cliente')),
-    ...(l.length?l.map(p=>h('div',{class:'mini'},h('span',{},fmtD(p.paid_on)+' · '+money(p.amount)+(p.months>1?' ('+p.months+' meses)':'')),h('span',{class:'mut'},(p.by_email||'').split('@')[0]),admin&&armed('Anular',()=>voidPay(p,m,close)),btn('Recibo',()=>receiptModal({id:p.member_id,nome:m.name||p.member_name||'Cliente',valor:+p.amount,meses:+p.months||1,data:p.paid_on,ini:p.paid_on,fim:addM(p.paid_on,+p.months||1),por:(p.by_email||'').split('@')[0]})))):[h('p',{class:'mut'},payErr?'Histórico ainda não ativado.':'Sem pagamentos registados.')]),
+    ...(l.length?l.map(p=>h('div',{class:'mini'},h('span',{},fmtD(p.paid_on)+' · '+money(p.amount)+(p.months>1?' ('+p.months+' meses)':'')),h('span',{class:'mut'},nameOf(p.by_email)),admin&&armed('Anular',()=>voidPay(p,m,close)),btn('Recibo',()=>receiptModal({id:p.member_id,nome:m.name||p.member_name||'Cliente',valor:+p.amount,meses:+p.months||1,data:p.paid_on,ini:p.paid_on,fim:addM(p.paid_on,+p.months||1),por:nameOf(p.by_email)})))):[h('p',{class:'mut'},payErr?'Histórico ainda não activado.':'Sem pagamentos registados.')]),
     h('div',{class:'acts'},btn('Fechar',close))));
   ov.addEventListener('click',e=>{if(e.target===ov)close()});document.body.append(ov);
 }
@@ -427,21 +428,21 @@ function painel(v){
   accs.filter(a=>accSt(a)!=='ativa').forEach(a=>v.append(accAlert(a)));
   v.append(h('div',{class:'g4'},
     kc('','📊','Receita do mês',money(rec),dl==null?'pagamentos registados':(dl>=0?'↑ +':'↓ ')+dl+'% vs mês anterior',payErr?null:svgx('spark',spark(k6.map(k=>byM[k]||0)))),
-    admin?kc('','👛','Lucro líquido',cs?money(prof):'—',cs?Math.round(prof/(rev||1)*100)+'% de margem':'defina o custo em Contas'):kc('','📈','Receita mensal',money(rev),'dos clientes ativos'),
-    kc('','👥','Clientes ativos',used+' / '+slots,'↑ '+pct+'% de ocupação',ring),
+    admin?kc('','👛','Lucro líquido',cs?money(prof):'—',cs?Math.round(prof/(rev||1)*100)+'% de margem':'defina o custo em Contas'):kc('','📈','Receita mensal',money(rev),'dos clientes activos'),
+    kc('','👥','Clientes activos',used+' / '+slots,'↑ '+pct+'% de ocupação',ring),
     kc('r','❗','Pagamentos em atraso',money(sum(ov)),ov.length?ov.length+' cliente(s)':'✔ Tudo em dia!')));
   // evolução + vencimentos
   const keys=[];for(let i=rg-1;i>=0;i--)keys.push(addM(month+'-01',-i).slice(0,7));
   const tabs=h('div',{class:'seg2'},...[[3,'3 meses'],[6,'6 meses'],[12,'1 ano']].map(([n,l])=>h('button',{class:n===rg?'on':'',onclick:()=>{rg=n;render()}},l)));
-  const chart=payErr?h('p',{class:'mut'},'Histórico ainda não ativado. Corra o ficheiro historico.sql no Supabase.'):svgx('chart',lineChart(keys,byM));
+  const chart=payErr?h('p',{class:'mut'},'Histórico ainda não activado. Corra o ficheiro historico.sql no Supabase.'):svgx('chart',lineChart(keys,byM));
   const nx=rows.filter(r=>r.m.next).sort((x,y)=>x.m.next<y.m.next?-1:1).slice(0,5);
   const dueP=h('div',{class:'panel'},h('div',{class:'ph'},h('b',{},'📅 Próximos vencimentos'),h('button',{class:'link',onclick:()=>go('clientes',ov.length?'atraso':'vence')},'Ver todos →')),
-    ...nx.map(({a,m,s})=>h('div',{class:'vi'},h('div',{class:'vav '+PL[planOf(m)][1]},(m.name||'?').charAt(0).toUpperCase()),h('div',{class:'vt'},h('b',{},m.name||'Sem nome'),h('span',{class:'mut'},a.name+' • '+money(monthly(m))+'/mês')),h('div',{class:'vr'},h('span',{class:'pill '+s.k},s.k==='ok'?'Ativo':s.t),h('span',{class:'mut'},fmtD(m.next))))));
+    ...nx.map(({a,m,s})=>h('div',{class:'vi'},h('div',{class:'vav '+PL[planOf(m)][1]},(m.name||'?').charAt(0).toUpperCase()),h('div',{class:'vt'},h('b',{},m.name||'Sem nome'),h('span',{class:'mut'},a.name+' • '+money(monthly(m))+'/mês')),h('div',{class:'vr'},h('span',{class:'pill '+s.k},s.k==='ok'?'Activo':s.t),h('span',{class:'mut'},fmtD(m.next))))));
   v.append(h('div',{class:'g21'},h('div',{class:'panel'},h('div',{class:'ph'},h('b',{},'📊 Evolução da receita'),tabs),chart),dueP));
   // atividade + contas a pagar
   const rp=pays.slice().sort((x,y)=>((y.paid_on||'')+(y.created_at||''))>((x.paid_on||'')+(x.created_at||''))?1:-1).slice(0,5);
-  const actP=h('div',{class:'panel'},h('div',{class:'ph'},h('b',{},'⚡ Atividade recente'),h('button',{class:'link',onclick:()=>go(admin?'atividade':'clientes')},'Ver todas →')),
-    ...(rp.length?rp.map(p=>h('div',{class:'ai'},h('span',{class:'okc'},'✓'),h('span',{class:'at'},'Pagamento recebido de '+(p.member_name||'cliente')),h('b',{class:'pos'},'+'+money(p.amount)),h('span',{class:'mut'},ago(p)))):[h('p',{class:'mut'},payErr?'Histórico ainda não ativado.':'Ainda sem pagamentos registados.')]));
+  const actP=h('div',{class:'panel'},h('div',{class:'ph'},h('b',{},'⚡ Actividade recente'),h('button',{class:'link',onclick:()=>go(admin?'atividade':'clientes')},'Ver todas →')),
+    ...(rp.length?rp.map(p=>h('div',{class:'ai'},h('span',{class:'okc'},'✓'),h('span',{class:'at'},'Pagamento recebido de '+(p.member_name||'cliente')),h('b',{class:'pos'},'+'+money(p.amount)),h('span',{class:'mut'},ago(p)))):[h('p',{class:'mut'},payErr?'Histórico ainda não activado.':'Ainda sem pagamentos registados.')]));
   const nextBill=d=>{const[y,m]=TODAY.split('-').map(Number),at=(yy,mm)=>iso(new Date(yy,mm-1,Math.min(d,new Date(yy,mm,0).getDate())));const s0=at(y,m);return s0>=TODAY?s0:at(m===12?y+1:y,m===12?1:m+1)};
   const bills=accs.filter(a=>a.billDay).map(a=>({a,d:nextBill(a.billDay)})).sort((x,y)=>x.d<y.d?-1:1).slice(0,5);
   const billP=h('div',{class:'panel'},h('div',{class:'ph'},h('b',{},'🎧 Contas Spotify a pagar')),
@@ -476,7 +477,7 @@ function remRow({a,m,s}){
 }
 function definicoes(v){
   v.append(h('div',{class:'welcome'},h('div',{},h('div',{class:'wt'},'⚙ Definições'),h('div',{class:'mut'},'Mensagens de WhatsApp usadas nos botões de lembrete.'))));
-  if(cfgErr)v.append(h('p',{class:'mut'},'Ainda não ativado. Corra o ficheiro extras.sql no Supabase para poder editar as mensagens.'));
+  if(cfgErr)v.append(h('p',{class:'mut'},'Ainda não activado. Corra o ficheiro extras.sql no Supabase para poder editar as mensagens.'));
   const L=[['msg_antes','3 dias antes do vencimento',3],['msg_hoje','No dia do pagamento',0],['msg_atraso','Pagamento em atraso',-2],['msg_geral','Mensagem geral (botão WhatsApp sem vencimento)',null]],tas={};
   const sm=all()[0],ex=sm?sm.m:{name:'Maria Silva',amount:120,next:TODAY};
   L.forEach(([k,t,d])=>{const ta=h('textarea',{rows:4});ta.value=cfg[k]||DEF[k];tas[k]=ta;const pv=h('div',{class:'note'},'');
@@ -578,14 +579,14 @@ async function exportXlsx(){
   table('Ex-clientes',[['Conta',14],['Cliente',26],['Nickname',22],['Telefone',18],['Pacote',14],['Valor pago',14],['Data de saída',16]],
     accs.flatMap(a=>(a.past||[]).map(m=>[a.name,m.name||'',m.nick||'',m.phone?fmtTel(m.phone):'',planLabel(m),+m.amount||0,dt(m.left)])).sort((x,y)=>String(x[1]).localeCompare(String(y[1]),'pt',{sensitivity:'base'})),{6:'#,##0 "MT"',7:'dd/mm/yyyy'});
   table('Pagamentos',[['Data',14],['Cliente',26],['Conta',14],['Pacote',14],['Valor pago',14],['Registado por',18]],
-    (pr.error?[]:pr.data).map(p=>[dt(p.paid_on),p.member_name||'',nm[p.account_id]||'',PL[p.months]?PL[p.months][0]:p.months+' meses',+p.amount,(p.by_email||'').split('@')[0]]),{1:'dd/mm/yyyy',5:'#,##0 "MT"'});
+    (pr.error?[]:pr.data).map(p=>[dt(p.paid_on),p.member_name||'',nm[p.account_id]||'',PL[p.months]?PL[p.months][0]:p.months+' meses',+p.amount,nameOf(p.by_email)]),{1:'dd/mm/yyyy',5:'#,##0 "MT"'});
   const buf=await wb.xlsx.writeBuffer();
   dl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'YV_Services_'+TODAY+'.xlsx');
   log('Exportação','Ficheiro Excel descarregado');toast('Excel descarregado ✔');
 }
 
 // ===== estado da conta Spotify =====
-const AST={ativa:['Ativa','ok'],problema:['Com problema','vence'],suspensa:['Suspensa','atraso']};
+const AST={ativa:['Activa','ok'],problema:['Com problema','vence'],suspensa:['Suspensa','atraso']};
 const accSt=a=>AST[a.status]?a.status:'ativa';
 const affected=a=>(a.members||[]).map(m=>m.name||'Sem nome');
 const accBadge=a=>accSt(a)==='ativa'?null:h('span',{class:'pill '+AST[accSt(a)][1],title:a.snote||''},'⚠ conta '+AST[accSt(a)][0].toLowerCase());
@@ -597,7 +598,7 @@ function accAlert(a){const n=(a.members||[]).length;
     h('div',{class:'acts'},btn('Ver conta',()=>go('contas')),btn('Estado',()=>statusModal(a))))}
 function statusModal(a){
   modal('Estado da conta · '+a.name,[
-    {k:'status',label:'Estado',opts:[['ativa','🟢 Ativa'],['problema','🟠 Com problema'],['suspensa','🔴 Suspensa']],value:accSt(a)},
+    {k:'status',label:'Estado',opts:[['ativa','🟢 Activa'],['problema','🟠 Com problema'],['suspensa','🔴 Suspensa']],value:accSt(a)},
     {k:'snote',label:'Nota (o que aconteceu?)',ta:true,value:a.snote}],
   async o=>{const c=clone(a),old=accSt(a);c.status=o.status;c.snote=o.snote;if(o.status!==old)c.sdate=o.status==='ativa'?'':TODAY;
     if(!await saveAcc(c))return CONF;
@@ -703,10 +704,10 @@ function reportData(ym){
 function reportXlsx(R){
   if(!window.XLSX){toast('A biblioteca do Excel não carregou. Recarregue a página.');return}
   const wb=XLSX.utils.book_new(),add=(n,d)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d.length?d:[{}]),n);
-  add('Resumo',[['Mês',cap(R.label)],['Receita (MT)',R.receita],['Custos das contas (MT)',R.custo],['Lucro (MT)',R.lucro],['Margem',R.receita?Math.round(R.lucro/R.receita*100)+'%':''],['Pagamentos recebidos',R.pagamentos],['Novos clientes',R.novos.length],['Renovações',R.renov],['Clientes que saíram',R.saidas.length],['Clientes ativos agora',R.ativos]].map(([a,b])=>({'Indicador':a,'Valor':b})));
+  add('Resumo',[['Mês',cap(R.label)],['Receita (MT)',R.receita],['Custos das contas (MT)',R.custo],['Lucro (MT)',R.lucro],['Margem',R.receita?Math.round(R.lucro/R.receita*100)+'%':''],['Pagamentos recebidos',R.pagamentos],['Novos clientes',R.novos.length],['Renovações',R.renov],['Clientes que saíram',R.saidas.length],['Clientes activos agora',R.ativos]].map(([a,b])=>({'Indicador':a,'Valor':b})));
   add('Por pacote',R.pacotes.map(p=>({'Pacote':p.pacote,'Pagamentos':p.n,'Total (MT)':p.total})));
   add('Por conta',R.porConta.map(c=>({'Conta':c.conta,'Receita (MT)':c.receita,'Custo mensal (MT)':c.custo,'Lucro (MT)':c.lucro})));
-  add('Pagamentos',R.P.map(p=>({'Data':p.paid_on,'Cliente':p.member_name||'','Conta':(R.acn[p.account_id]||{}).name||'','Meses':p.months,'Valor (MT)':+p.amount,'Registado por':(p.by_email||'').split('@')[0]})));
+  add('Pagamentos',R.P.map(p=>({'Data':p.paid_on,'Cliente':p.member_name||'','Conta':(R.acn[p.account_id]||{}).name||'','Meses':p.months,'Valor (MT)':+p.amount,'Registado por':nameOf(p.by_email)})));
   add('Novos clientes',R.novos.map(n=>({'Cliente':n.nome,'Conta':n.conta,'Pacote':n.pacote,'Data':n.data,'Valor (MT)':n.valor})));
   add('Saídas',R.saidas.map(n=>({'Cliente':n.nome,'Conta':n.conta,'Data de saída':n.data})));
   XLSX.writeFile(wb,'YV_Relatorio_'+R.ym+'.xlsx');
@@ -722,7 +723,7 @@ async function reportPdf(R){
     const bx=50+i*290,by=250;x.fillStyle='#f1f8f2';rr_(x,bx,by,270,130,18);x.fill();x.strokeStyle='#b7d3ba';x.lineWidth=2;x.stroke();
     x.textAlign='left';x.fillStyle='#587060';x.font='bold 22px '+F;x.fillText(l.toUpperCase(),bx+22,by+42);x.fillStyle=col;x.font='bold 38px '+F;x.fillText(val,bx+22,by+98)});
   let y=440;x.textAlign='left';x.fillStyle='#0b1a10';x.font='bold 24px '+F;
-  x.fillText(R.pagamentos+' pagamentos · '+R.novos.length+' novos clientes · '+R.renov+' renovações · '+R.saidas.length+' saídas · '+R.ativos+' ativos agora',50,y);y+=50;
+  x.fillText(R.pagamentos+' pagamentos · '+R.novos.length+' novos clientes · '+R.renov+' renovações · '+R.saidas.length+' saídas · '+R.ativos+' activos agora',50,y);y+=50;
   const table=(title,heads,rows,xs,al,maxR)=>{
     x.fillStyle='#0b1a10';x.font='bold 30px '+F;x.textAlign='left';x.fillText(title,50,y);y+=14;
     x.fillStyle='#e8f8ea';x.fillRect(50,y,W-100,40);x.fillStyle='#15803d';x.font='bold 19px '+F;
@@ -736,11 +737,11 @@ async function reportPdf(R){
   table('Novos clientes',['Cliente','Conta','Pacote','Data'],R.novos.map(n=>[n.nome,n.conta,n.pacote,fmtD(n.data)]),[70,520,800,W-70],['l','l','l','r'],8);
   table('Clientes que saíram',['Cliente','Conta','Data de saída'],R.saidas.map(n=>[n.nome,n.conta,fmtD(n.data)]),[70,650,W-70],['l','l','r'],8);
   const FH=Math.max(1754,y+90),c=document.createElement('canvas');c.width=W;c.height=FH;const z=c.getContext('2d');z.fillStyle='#fff';z.fillRect(0,0,W,FH);z.drawImage(big,0,0,W,FH,0,0,W,FH);
-  z.fillStyle='#25d025';z.fillRect(50,FH-70,W-100,3);z.textAlign='center';z.fillStyle='#587060';z.font='20px '+F;z.fillText('YV.services — relatório gerado em '+fmtD(TODAY)+' · custos = custo mensal atual das contas',W/2,FH-30);
+  z.fillStyle='#25d025';z.fillRect(50,FH-70,W-100,3);z.textAlign='center';z.fillStyle='#587060';z.font='20px '+F;z.fillText('YV.services — relatório gerado em '+fmtD(TODAY)+' · custos = custo mensal actual das contas',W/2,FH-30);
   dl(pdfFromJpeg(c.toDataURL('image/jpeg',.92).split(',')[1],c.width,c.height),'YV_Relatorio_'+R.ym+'.pdf');
 }
 function reportModal(){
-  if(payErr){toast('Histórico ainda não ativado. Corra o ficheiro historico.sql no Supabase.');return}
+  if(payErr){toast('Histórico ainda não activado. Corra o ficheiro historico.sql no Supabase.');return}
   const ms=new Set([TODAY.slice(0,7)]);pays.forEach(p=>{if(p.paid_on)ms.add(p.paid_on.slice(0,7))});
   const opts=[...ms].sort().reverse().slice(0,24).map(k=>[k,cap(ymLabel(k))]);
   modal('Relatório do mês',[{k:'ym',label:'Mês',opts,value:opts[0][0]},{k:'fmt',label:'Formato',opts:[['pdf','PDF · resumo numa página'],['xlsx','Excel · com todos os detalhes']],value:'pdf'}],
@@ -753,7 +754,7 @@ function render(){
   const v=$('#view');if(!loaded)return;
   const bc=all().filter(r=>r.s.k==='atraso'||r.s.k==='vence').length;$('#bn').textContent=bc;$('#bn').hidden=!bc;
   const pend=all().filter(r=>r.s.d!=null&&(r.s.d<=0||r.s.d===3)&&r.m.rem!==TODAY).length;$('#nl').textContent=pend;$('#nl').hidden=!pend;
-  v.replaceChildren();({painel,clientes,contas,lembretes,atividade,definicoes})[tab](v);
+  if(tab==='perfil'&&$('#pf'))return;v.replaceChildren();({painel,clientes,contas,lembretes,atividade,definicoes,perfil,equipa})[tab](v);
 }
 document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.t;render();if(tab==='atividade')loadAct()}));
 function go(t,f){tab=t;$('#f').value=f||'';$('#fp').value='';$('#fa').value='';$('#q').value='';render();if(t==='atividade')loadAct()}
@@ -761,10 +762,59 @@ $('#q').addEventListener('input',()=>{if(tab!=='clientes'){tab='clientes';$('#f'
 $('#bell').addEventListener('click',()=>go('lembretes'));$('#f').addEventListener('change',render);['#fp','#fa','#fs'].forEach(i=>$(i).addEventListener('change',render));
 $('#addc').addEventListener('click',()=>clientModal(null,null));
 
+// ===== perfil e equipa =====
+let people={},me='',peopleErr=false;
+const nameOf=e=>{const k=String(e||'').toLowerCase();return(people[k]&&people[k].nome)||k.split('@')[0]||'?'};
+const avatar=p=>h('div',{class:'av'},p&&p.foto?h('img',{src:p.foto,alt:''}):nameOf(p&&p.email).charAt(0).toUpperCase());
+async function loadPeople(){const r=await sb.rpc('equipa');peopleErr=!!r.error;people={};(r.data||[]).forEach(p=>{people[p.email]=p});showMe()}
+function showMe(){if(!me)return;const p=people[me],n=nameOf(me),nm=p&&p.nome?n:n.charAt(0).toUpperCase()+n.slice(1);$('#un').textContent=nm;
+  $('#av').replaceChildren(p&&p.foto?h('img',{src:p.foto,alt:''}):nm.charAt(0).toUpperCase())}
+function shrink(file){return new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(file);
+  i.onload=()=>{const c=document.createElement('canvas'),m=Math.min(i.width,i.height);c.width=c.height=192;c.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,192,192);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};
+  i.onerror=()=>{URL.revokeObjectURL(u);no(new Error('img'))};i.src=u})}
+function perfil(v){
+  if(peopleErr){v.append(h('p',{class:'mut'},'Perfil ainda não activado. Corre o ficheiro perfil.sql no Supabase e recarrega a página.'));return}
+  const p=people[me]||{email:me};let foto=null;
+  const inp=(type,value,extra)=>{const i=h('input',{type,...(extra||{})});i.value=value||'';return i};
+  const nome=inp('text',p.nome,{maxlength:60}),user=inp('text',p.username,{maxlength:30,autocapitalize:'none'}),tel=inp('text',p.phone,{maxlength:16,inputmode:'numeric'});
+  const file=h('input',{type:'file',accept:'image/*'}),pic=h('div',{},avatar(p)),err=h('div',{class:'err'});
+  const show=f=>{foto=f;pic.replaceChildren(avatar({email:me,foto:f}))};
+  file.addEventListener('change',async()=>{if(!file.files[0])return;try{show(await shrink(file.files[0]))}catch(e){err.textContent='Não foi possível abrir essa imagem.'}});
+  const save=btn('Guardar perfil',async()=>{err.textContent='';let t=tel.value.replace(/\D/g,'');if(t.length===12&&t.startsWith('258'))t=t.slice(3);
+    const u=user.value.trim().toLowerCase();
+    if(u&&!/^[a-z][a-z0-9._-]{2,29}$/.test(u)){err.textContent='Nome de utilizador: 3 a 30 letras ou números, sem espaços nem acentos, a começar por uma letra.';return}
+    if(t&&t.length!==9){err.textContent='O número deve ter 9 dígitos.';return}
+    const r=await sb.rpc('guardar_perfil',{p_nome:nome.value.trim(),p_username:u,p_phone:t,p_foto:foto});
+    if(r.error){err.textContent='Não foi possível guardar: '+r.error.message;return}
+    await loadPeople();toast('Perfil guardado.');$('#pf').remove();render()},'pri');
+  const old=inp('password','',{autocomplete:'current-password'}),n1=inp('password','',{autocomplete:'new-password'}),n2=inp('password','',{autocomplete:'new-password'}),perr=h('div',{class:'err'});
+  const pass=btn('Mudar palavra-passe',async()=>{perr.textContent='';
+    if(n1.value.length<8){perr.textContent='A nova palavra-passe precisa de pelo menos 8 caracteres.';return}
+    if(n1.value!==n2.value){perr.textContent='As duas palavras-passe novas não são iguais.';return}
+    const c=await sb.auth.signInWithPassword({email:me,password:old.value});if(c.error){perr.textContent='A palavra-passe actual está errada.';return}
+    const r=await sb.auth.updateUser({password:n1.value});if(r.error){perr.textContent='Não foi possível mudar: '+r.error.message;return}
+    old.value=n1.value=n2.value='';toast('Palavra-passe alterada.')},'pri');
+  const mine=pays.filter(x=>(x.by_email||'').toLowerCase()===me&&String(x.paid_on).startsWith(TODAY.slice(0,7)));
+  const line=(k,val)=>h('div',{class:'mini'},h('span',{},k),h('b',{},val));
+  const panel=(t,...c)=>h('div',{class:'panel',style:'margin-bottom:12px;display:flex;flex-direction:column;gap:10px;max-width:520px'},h('b',{},t),...c);
+  v.append(h('div',{id:'pf'},
+    panel('📊 O meu resumo do mês',line('Pagamentos registados',mine.length),line('Total recebido',money(mine.reduce((a,x)=>a+(+x.amount||0),0))),line('Clientes atendidos',new Set(mine.map(x=>x.member_id)).size)),
+    panel('👤 Os meus dados',pic,h('label',{},'Foto de perfil',file),btn('Remover foto',()=>{file.value='';show('')}),h('label',{},'Nome que aparece',nome),h('label',{},'Nome de utilizador (para entrar)',user),h('label',{},'Número de telemóvel (para entrar)',tel),err,h('div',{class:'acts'},save)),
+    panel('🔑 Palavra-passe',h('label',{},'Palavra-passe actual',old),h('label',{},'Nova palavra-passe',n1),h('label',{},'Repetir a nova',n2),perr,h('div',{class:'acts'},pass))));
+}
+function equipa(v){
+  if(!admin)return;
+  if(peopleErr){v.append(h('p',{class:'mut'},'Equipa ainda não activada. Corre o ficheiro perfil.sql no Supabase e recarrega a página.'));return}
+  Object.values(people).sort((a,b)=>nameOf(a.email).localeCompare(nameOf(b.email),'pt')).forEach(p=>{const d=p.ultimo&&new Date(p.ultimo);
+    v.append(h('div',{class:'row'},avatar(p),h('div',{class:'who'},h('b',{},nameOf(p.email)),h('span',{class:'mut'},d?'Último acesso: '+d.toLocaleDateString('pt-PT')+' às '+d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}):'Ainda sem acessos registados')),
+      h('div',{class:'when'},h('span',{class:'pill '+(p.cargo==='Administrador'?'ok':'vence')},p.cargo))))});
+}
+document.querySelector('.user').addEventListener('click',()=>{if(me){tab='perfil';render()}});
+
 let theme='dark';try{theme=localStorage.getItem('yv-theme')||'dark'}catch(e){}
 function setTheme(t){theme=t;document.documentElement.dataset.theme=t;$('#th').textContent=t==='dark'?'☀️':'🌙';try{localStorage.setItem('yv-theme',t)}catch(e){}}
 setTheme(theme);$('#th').addEventListener('click',()=>setTheme(theme==='dark'?'light':'dark'));
-function greet(){const hr=new Date().getHours(),g=hr<12?'Bom dia':hr<19?'Boa tarde':'Boa noite',un=$('#un').textContent||'';return g+(/^[A-Za-zÀ-ú]+$/.test(un)?', '+un:'')+' 👋'}
+function greet(){const hr=new Date().getHours(),g=hr<12?'Bom dia':hr<19?'Boa tarde':'Boa noite',un=$('#un').textContent||'';return g+(/^[A-Za-zÀ-ú]+$/.test(un.split(' ')[0])?', '+un.split(' ')[0]:'')+' 👋'}
 function tick(){const e=$('#clk');if(!e)return;e.textContent=new Date().toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit',second:'2-digit'});const g=$('#gr');if(g)g.textContent=greet()}
 const dl=(blob,name)=>{const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove()};
 function rr_(x,a,b,w,hh,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+hh,r);x.arcTo(a+w,b+hh,a,b+hh,r);x.arcTo(a,b+hh,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
@@ -825,11 +875,11 @@ async function loadPay(){const r=await sb.from('payments').select('amount,months
 async function loadCfg(){const r=await sb.from('settings').select('key,value');cfgErr=!!r.error;cfg={};if(!r.error)r.data.forEach(x=>{cfg[x.key]=x.value})}
 async function onSession(s){
   $('#login').hidden=!!s;$('#out').hidden=!s;
-  if(!s){lgId=null;try{sessionStorage.removeItem('yv_in')}catch(e){}loaded=false;accs=[];pays=[];admin=false;$('#navat').hidden=true;$('#navdf').hidden=true;if(tab==='atividade'||tab==='definicoes')tab='painel';$('#who').textContent='';msg('Inicie sessão para ver os dados.');if(chan){sb.removeChannel(chan);chan=null}return}
-  const em=(s.user.email||'').toLowerCase();const ad=await sb.from('admins').select('email').eq('email',em);admin=em===ADMIN_EMAIL.toLowerCase()||(!ad.error&&ad.data.length>0);$('#navat').hidden=!admin;$('#navdf').hidden=!admin;
+  if(!s){lgId=null;try{sessionStorage.removeItem('yv_in')}catch(e){}loaded=false;accs=[];pays=[];admin=false;$('#navat').hidden=true;$('#navdf').hidden=true;$('#naveq').hidden=true;people={};me='';$('#av').textContent='?';$('#un').textContent='—';if(['atividade','definicoes','perfil','equipa'].includes(tab))tab='painel';$('#who').textContent='';msg('Inicie sessão para ver os dados.');if(chan){sb.removeChannel(chan);chan=null}return}
+  const em=(s.user.email||'').toLowerCase();const ad=await sb.from('admins').select('email').eq('email',em);admin=em===ADMIN_EMAIL.toLowerCase()||(!ad.error&&ad.data.length>0);$('#navat').hidden=!admin;$('#navdf').hidden=!admin;$('#naveq').hidden=!admin;me=em;
   $('#who').textContent=(em.endsWith('@example.com')?em.split('@')[0]:em)+' · '+(admin?'Administrador':'Equipa');
   const dn=em.split('@')[0],Dn=dn.charAt(0).toUpperCase()+dn.slice(1);$('#un').textContent=Dn;$('#us').textContent=admin?'Administrador':'Equipa';$('#av').textContent=Dn.charAt(0);
-  await load();loadPay();loadCfg();logLogin(s);
+  await loadPeople();await load();loadPay();loadCfg();logLogin(s);
   if(!chan)chan=sb.channel('acc').on('postgres_changes',{event:'*',schema:'public',table:'accounts'},load).subscribe();
 }
 sb.auth.onAuthStateChange((_e,s)=>{setTimeout(()=>onSession(s),0)});
