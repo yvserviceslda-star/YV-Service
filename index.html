@@ -189,6 +189,7 @@ html[data-theme=light] .dtile b,html[data-theme=light] .dtile .dm{color:var(--tx
 .accwarn{border:1px solid var(--amb);background:var(--ambb);color:var(--amb);border-radius:10px;padding:8px 10px;font-size:13px;display:flex;flex-direction:column;gap:2px}
 #tools select{max-width:100%}
 .av{overflow:hidden;flex:none}.av img{width:100%;height:100%;object-fit:cover;display:block}.user{cursor:pointer}
+.card.inact{opacity:.85;border-style:dashed}
 </style>
 </head>
 <body>
@@ -247,7 +248,7 @@ const fmtTel=p=>{const t=waNum(p);return t?'+'+t.replace(/^258(\d{2})(\d{3})(\d{
 const money=n=>(Number(n)||0).toLocaleString('pt-PT')+' MT';
 const uid=()=>Math.random().toString(36).slice(2,9);
 const clone=o=>JSON.parse(JSON.stringify(o));
-let db=null,accs=[],tab='painel',admin=false,loaded=false,pays=[],payErr=false;
+let db=null,accs=[],accsAll=[],tab='painel',admin=false,loaded=false,pays=[],payErr=false;
 
 function st(m){if(!m.next)return{k:'novo',t:'Sem data'};const d=daysTo(m.next);if(d<0)return{k:'atraso',t:'Em atraso '+(-d)+'d',d};if(d<=7)return{k:'vence',t:d===0?'Vence hoje':'Vence em '+d+'d',d};return{k:'ok',t:'Em dia',d}}
 const all=()=>accs.flatMap(a=>(a.members||[]).map(m=>({a,m,s:st(m)})));
@@ -287,7 +288,7 @@ function hit(q,fields,fuzzy){const hay=norm(fields.join(' ')),words=hay.split(' 
     return words.some(t=>dist(w,t)<=max||dist(w,t.slice(0,w.length))<=max)})}
 function find(list,q,get){if(!q)return{l:list,near:false};const ex=list.filter(r=>hit(q,get(r),false));if(ex.length)return{l:ex,near:false};const l=list.filter(r=>hit(q,get(r),true));return{l,near:l.length>0}}
 const sameName=(name,skip)=>{const k=norm(name);return k?accs.flatMap(a=>(a.members||[]).map(m=>({a,m}))).filter(x=>x.m.id!==skip&&norm(x.m.name)===k):[]};
-const phonesOf=name=>{const k=norm(name);return k?[...new Set(accs.flatMap(a=>[...(a.members||[]),...(a.past||[])]).filter(m=>norm(m.name)===k&&m.phone).map(m=>waNum(m.phone)).filter(Boolean))]:[]};
+const phonesOf=name=>{const k=norm(name);return k?[...new Set(accsAll.flatMap(a=>[...(a.members||[]),...(a.past||[])]).filter(m=>norm(m.name)===k&&m.phone).map(m=>waNum(m.phone)).filter(Boolean))]:[]};
 function suggestPhone(inp){const i=inp.phone,L=phonesOf(inp.name.value),lab=i.parentNode;
   lab.querySelector('datalist')?.remove();lab.querySelector('small')?.remove();
   if(i.dataset.auto&&i.value===i.dataset.auto)i.value='';
@@ -346,7 +347,7 @@ function clientModal(a,m){
 }
 function accModal(a){
   modal(a?'Editar conta':'Nova conta',[
-    {k:'name',label:'Nome da conta',value:a?a.name:'Conta '+pad(accs.length+1)},
+    {k:'name',label:'Nome da conta',value:a?a.name:'Conta '+pad(accsAll.length+1)},
     {k:'email',label:'E-mail da conta',type:'email',value:a&&a.email},
     {k:'billDay',label:'Dia do mês em que a conta é paga',type:'number',value:a&&a.billDay},
     {k:'location',label:'Localização',value:a&&a.location},
@@ -390,10 +391,10 @@ function atividade(v){
 async function exportXlsxBasic(){
   if(!window.XLSX){toast('A biblioteca do Excel não carregou. Recarregue a página.');return}
   const pr=await sb.from('payments').select('paid_on,member_name,account_id,amount,months,by_email').order('paid_on',{ascending:false}).limit(10000);
-  const nm={};accs.forEach(a=>{nm[a.id]=a.name});
+  const nm={};accsAll.forEach(a=>{nm[a.id]=a.name});
   const mv=m=>Math.round(monthly(m));
   const cl=all().map(({a,m,s})=>({'Conta':a.name,'Cliente':m.name||'','Nickname':m.nick||'','Telefone':m.phone||'','Valor mensal (MT)':mv(m),'Último pagamento':m.payDate||'','Próximo pagamento':m.next||'','Estado':s.t,'Pacote':planLabel(m),'Notas':m.note||''}));
-  const ex=accs.flatMap(a=>(a.past||[]).map(m=>({'Conta':a.name,'Cliente':m.name||'','Nickname':m.nick||'','Telefone':m.phone||'','Valor mensal (MT)':mv(m),'Data de saída':m.left||''})));
+  const ex=accsAll.flatMap(a=>(a.past||[]).map(m=>({'Conta':a.name,'Cliente':m.name||'','Nickname':m.nick||'','Telefone':m.phone||'','Valor mensal (MT)':mv(m),'Data de saída':m.left||''})));
   const ct=accs.map(a=>{const ms=a.members||[],rv=Math.round(ms.reduce((t,m)=>t+monthly(m),0)),c=+a.cost||0;
     return{'Conta':a.name,'E-mail':a.email||'','Dia de pagamento':a.billDay||'','Localização':a.location||'','Lugares':ms.length+'/5','Receita mensal (MT)':rv,'Custo mensal (MT)':c,'Lucro (MT)':rv-c,'Estado':AST[accSt(a)][0],'Nota do estado':a.snote||'','Cartão (últimos 4)':a.card||''}});
   const pg=(pr.error?[]:pr.data).map(p=>({'Data':p.paid_on,'Cliente':p.member_name||'','Conta':nm[p.account_id]||p.account_id||'','Valor (MT)':+p.amount,'Meses':p.months,'Registado por':nameOf(p.by_email)}));
@@ -480,7 +481,7 @@ function painel(v){
   v.append(h('div',{class:'g21'},actP,billP));
   // ocupação, saúde, saídas
   const okn=rows.filter(r=>r.s.k==='ok').length,tot=rows.length||1,seg=(k,n)=>h('i',{class:'seg '+k,style:'width:'+(n/tot*100)+'%'});
-  const lf={};accs.forEach(a=>(a.past||[]).forEach(m=>{const k=(m.left||'').slice(0,7);lf[k]=(lf[k]||0)+1}));
+  const lf={};accsAll.forEach(a=>(a.past||[]).forEach(m=>{const k=(m.left||'').slice(0,7);lf[k]=(lf[k]||0)+1}));
   const lsum=k6.reduce((t,k)=>t+(lf[k]||0),0);
   v.append(h('div',{class:'g3'},
     h('div',{class:'panel'},h('div',{class:'ph'},h('b',{},'🎛 Ocupação das contas')),h('div',{class:'occ'},...accs.map(a=>{const n=(a.members||[]).length;return h('div',{class:'oc'},h('b',{},a.name),h('span',{class:'dots'},...[0,1,2,3,4].map(k=>h('i',{class:k<n?'on':''}))),h('span',{class:'mut'},n+'/5'))}))),
@@ -534,7 +535,7 @@ function clientes(v){
   const q=$('#q').value.trim().toLowerCase(),f=$('#f').value,fp=$('#fp').value,fa=$('#fa').value,fs=$('#fs').value;
   const nm=(x,y)=>((x.m.name||'\uffff')).localeCompare(y.m.name||'\uffff','pt',{sensitivity:'base'});
   const okF=r=>(!fp||planOf(r.m)===+fp)&&(!fa||r.a.id===fa);
-  if(f==='saiu'){const F=find(accs.flatMap(a=>(a.past||[]).map(m=>({a,m}))).filter(okF),q,r=>[r.m.name,r.m.nick,r.m.phone,r.a.name]),pr=F.l;
+  if(f==='saiu'){const F=find(accsAll.flatMap(a=>(a.past||[]).map(m=>({a,m}))).filter(okF),q,r=>[r.m.name,r.m.nick,r.m.phone,r.a.name]),pr=F.l;
     if(F.near)v.append(h('div',{class:'mut'},'Não há resultado exacto. Resultados parecidos:'));
     pr.sort(fs==='venc'?(x,y)=>(y.m.left||'')<(x.m.left||'')?-1:1:nm);
     v.append(h('div',{class:'mut'},pr.length+' ex-cliente(s)'+(fs==='venc'?' · mais recentes primeiro':' · por ordem alfabética')),...pr.map(pastEl));return}
@@ -544,6 +545,26 @@ function clientes(v){
   rows.sort(fs==='venc'?(x,y)=>(x.s.d==null?9999:x.s.d)-(y.s.d==null?9999:y.s.d)||nm(x,y):nm);
   v.append(h('div',{class:'mut'},rows.length+' cliente(s)'+(fs==='venc'?' · por data de vencimento':' · por ordem alfabética')),...rows.map(rowEl));
 }
+function deactivateModal(a){
+  const base=accsAll.find(z=>z.id===a.id)||a,n=(base.members||[]).length;
+  if(n){toast('Esta conta ainda tem '+n+' cliente(s). Mude-os para outra conta ou marque a saída de cada um antes de a desativar.');return}
+  modal('Desativar conta · '+a.name,[{k:'why',label:'Motivo (opcional). A conta passa para o histórico de contas usadas.',ta:true,value:''}],
+  async o=>{const c=clone(base);c.inactive=true;c.inactiveDate=TODAY;c.inactiveWhy=o.why||'';
+    if(!await saveAcc(c))return'Não foi possível guardar. Tente de novo.';
+    log('Conta desativada',a.name+(o.why?' · '+o.why:''))});
+}
+async function reactivate(a){const c=clone(accsAll.find(z=>z.id===a.id)||a);delete c.inactive;delete c.inactiveDate;delete c.inactiveWhy;if(await saveAcc(c))log('Conta reativada',a.name)}
+function histContas(v){
+  const old=accsAll.filter(a=>a.inactive).sort((x,y)=>(y.inactiveDate||'')<(x.inactiveDate||'')?-1:1);
+  if(!old.length)return;
+  v.append(h('h2',{},'🗂 Contas usadas — desativadas ('+old.length+')'));
+  old.forEach(a=>v.append(h('div',{class:'card inact'},
+    h('div',{class:'ch'},h('b',{},a.name),h('span',{class:'pill novo'},'Desativada '+fmtD(a.inactiveDate))),
+    h('div',{class:'mut'},[a.email,a.location,+a.cost?'Custo '+money(a.cost)+'/mês':''].filter(Boolean).join(' · ')),
+    a.inactiveWhy?h('span',{class:'note'},'📝 '+a.inactiveWhy):null,
+    h('div',{class:'mut'},(a.past||[]).length+' cliente(s) já passaram por esta conta'),
+    admin&&h('div',{class:'acts'},btn('Reativar conta',()=>reactivate(a),'pri')))));
+}
 function contas(v){
   if(admin)v.append(btn('+ Nova conta',()=>accModal(null),'pri'));
   accs.forEach(a=>{const ms=a.members||[];
@@ -552,9 +573,10 @@ function contas(v){
       h('div',{class:'mut'},[a.email,a.location,a.billDay?'Conta paga no dia '+a.billDay:'',a.card?'Cartão •••• '+a.card:''].filter(Boolean).join(' · ')),
       accWarn(a,ms),fin(a,ms),
       ...ms.map(m=>{const s=st(m);return h('div',{class:'mini'},h('span',{},(m.name||'Sem nome')+(m.nick?' ('+m.nick+')':'')+' ',planPill(m)),h('span',{class:'pill '+s.k},s.t))}),
-      h('div',{class:'acts'},ms.length<5&&btn('+ Cliente',()=>clientModal(a,null)),btn('Estado',()=>statusModal(a)),admin&&btn('Editar conta',()=>accModal(a)),
+      h('div',{class:'acts'},ms.length<5&&btn('+ Cliente',()=>clientModal(a,null)),btn('Estado',()=>statusModal(a)),admin&&btn('Editar conta',()=>accModal(a)),admin&&btn('Desativar conta',()=>deactivateModal(a)),
         admin&&!ms.length&&armed('Apagar conta',async()=>{const r=await sb.from('accounts').delete().eq('id',a.id);if(r.error)toast('Não foi possível apagar.');else{load();log('Conta apagada',a.name)}}))));
   });
+  histContas(v);
 }
 // ===== registo de entradas =====
 let lgId=null;
@@ -570,7 +592,7 @@ async function exportXlsx(){
   toast('A preparar o Excel…');
   if(!await needExcelJS()){toast('Não foi possível carregar o gerador de Excel. A exportar a versão simples.');return exportXlsxBasic()}
   const pr=await sb.from('payments').select('paid_on,member_name,account_id,amount,months,by_email').order('paid_on',{ascending:false}).limit(10000);
-  const nm={};accs.forEach(a=>{nm[a.id]=a.name});
+  const nm={};accsAll.forEach(a=>{nm[a.id]=a.name});
   const wb=new ExcelJS.Workbook();wb.creator='YV.services';wb.created=new Date();
   const BLUE='FF1F4E78',thin={style:'thin',color:{argb:'FF9BB7D4'}},bd={top:thin,left:thin,bottom:thin,right:thin};
   const dt=x=>{if(!x)return null;const[y,m,d]=x.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
@@ -666,7 +688,7 @@ const stripAcc=a=>{const{id,_v,_new,...d}=a;return{id,data:d}};
 async function allPays(){const r=await sb.from('payments').select('*').order('paid_on',{ascending:false}).limit(20000);return r.error?null:r.data}
 async function downloadBackup(silent){
   const[pg,ac]=await Promise.all([allPays(),sb.from('activity').select('*').order('at',{ascending:false}).limit(5000)]);
-  const out={app:'YV Services',versao:2,criado:new Date().toISOString(),contas:accs.map(stripAcc),pagamentos:pg||[],atividade:ac.error?[]:ac.data,settings:cfg};
+  const out={app:'YV Services',versao:2,criado:new Date().toISOString(),contas:accsAll.map(stripAcc),pagamentos:pg||[],atividade:ac.error?[]:ac.data,settings:cfg};
   dl(new Blob([JSON.stringify(out,null,1)],{type:'application/json'}),'YV_backup_'+TODAY+'.json');
   if(!silent){toast('Cópia descarregada.');log('Cópia de segurança','Ficheiro descarregado')}
 }
@@ -683,7 +705,7 @@ async function doRestore(B){
   await downloadBackup(true);
   const now=new Date().toISOString(),errs=[];
   for(let i=0;i<B.contas.length&&!errs.length;i+=50){const r=await sb.from('accounts').upsert(B.contas.slice(i,i+50).map(c=>({id:c.id,data:c.data,updated_at:now})));if(r.error)errs.push('contas: '+r.error.message)}
-  if(!errs.length){const keep=new Set(B.contas.map(c=>c.id));for(const a of accs){if(!keep.has(a.id)){const r=await sb.from('accounts').delete().eq('id',a.id);if(r.error)errs.push('apagar '+a.name+': '+r.error.message)}}}
+  if(!errs.length){const keep=new Set(B.contas.map(c=>c.id));for(const a of accsAll){if(!keep.has(a.id)){const r=await sb.from('accounts').delete().eq('id',a.id);if(r.error)errs.push('apagar '+a.name+': '+r.error.message)}}}
   if(!errs.length&&B.pagamentos){
     const had=(await allPays())||[];
     if(had.length){const r=await sb.from('payments').delete().gte('paid_on','1900-01-01').select('paid_on');
@@ -722,16 +744,16 @@ const MNL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto
 const ymLabel=ym=>MNL[+ym.slice(5)-1]+' de '+ym.slice(0,4);
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 function reportData(ym){
-  const inM=d=>(d||'').slice(0,7)===ym,acn={};accs.forEach(a=>{acn[a.id]=a});
+  const inM=d=>(d||'').slice(0,7)===ym,acn={};accsAll.forEach(a=>{acn[a.id]=a});
   const P=pays.filter(p=>inM(p.paid_on)).sort((x,y)=>(x.paid_on||'')<(y.paid_on||'')?-1:1);
   const receita=P.reduce((t,p)=>t+(+p.amount||0),0),custo=accs.reduce((t,a)=>t+(+a.cost||0),0);
   const first={};pays.forEach(p=>{const f=first[p.member_id];if(!f||(p.paid_on||'')<(f.paid_on||''))first[p.member_id]=p});
   const pl=k=>PL[k]?PL[k][0]:k+' meses';
   const novos=Object.values(first).filter(p=>inM(p.paid_on)).map(p=>({nome:p.member_name||'Sem nome',conta:(acn[p.account_id]||{}).name||'',pacote:pl(+p.months||1),data:p.paid_on,valor:+p.amount||0}));
-  const saidas=accs.flatMap(a=>(a.past||[]).filter(m=>inM(m.left)).map(m=>({nome:m.name||'Sem nome',conta:a.name,data:m.left})));
+  const saidas=accsAll.flatMap(a=>(a.past||[]).filter(m=>inM(m.left)).map(m=>({nome:m.name||'Sem nome',conta:a.name,data:m.left})));
   const pk={};P.forEach(p=>{const k=+p.months||1;pk[k]=pk[k]||{n:0,t:0};pk[k].n++;pk[k].t+=+p.amount||0});
   const pacotes=Object.keys(pk).map(Number).sort((a,b)=>a-b).map(k=>({pacote:pl(k),n:pk[k].n,total:pk[k].t}));
-  const porConta=accs.map(a=>{const r=P.filter(p=>p.account_id===a.id).reduce((t,p)=>t+(+p.amount||0),0),c=+a.cost||0;return{conta:a.name,receita:r,custo:c,lucro:r-c}});
+  const porConta=accsAll.map(a=>{const r=P.filter(p=>p.account_id===a.id).reduce((t,p)=>t+(+p.amount||0),0),c=+a.cost||0;return{conta:a.name,receita:r,custo:c,lucro:r-c}});
   return{ym,label:ymLabel(ym),P,acn,receita,custo,lucro:receita-custo,novos,saidas,pacotes,porConta,pagamentos:P.length,renov:P.length-novos.length,ativos:all().length};
 }
 function reportXlsx(R){
@@ -901,15 +923,17 @@ let chan=null;
 async function load(){
   const r=await sb.from('accounts').select('id,data,updated_at');
   if(r.error){msg('Erro ao ler os dados: '+r.error.message);return}
-  accs=r.data.map(x=>({id:x.id,...x.data,_v:x.updated_at})).sort((p,q)=>(p.name||'').localeCompare(q.name||'',undefined,{numeric:true}));
+  accsAll=r.data.map(x=>({id:x.id,...x.data,_v:x.updated_at})).sort((p,q)=>(p.name||'').localeCompare(q.name||'',undefined,{numeric:true}));accs=accsAll.filter(a=>!a.inactive);
   loaded=true;render();
 }
 async function loadPay(){const r=await sb.from('payments').select('amount,months,paid_on,member_id,member_name,account_id,created_at,by_email').order('paid_on',{ascending:false}).limit(3000);payErr=!!r.error;pays=r.error?[]:r.data;if(loaded)render()}
 async function loadCfg(){const r=await sb.from('settings').select('key,value');cfgErr=!!r.error;cfg={};if(!r.error)r.data.forEach(x=>{cfg[x.key]=x.value})}
 async function onSession(s){
   $('#login').hidden=!!s;$('#out').hidden=!s;
-  if(!s){lgId=null;try{sessionStorage.removeItem('yv_in')}catch(e){}loaded=false;accs=[];pays=[];admin=false;$('#navat').hidden=true;$('#navdf').hidden=true;$('#naveq').hidden=true;people={};me='';$('#av').textContent='?';$('#un').textContent='—';if(['atividade','definicoes','perfil','equipa'].includes(tab))tab='painel';$('#who').textContent='';msg('Inicie sessão para ver os dados.');if(chan){sb.removeChannel(chan);chan=null}return}
-  const em=(s.user.email||'').toLowerCase();const ad=await sb.from('admins').select('email').eq('email',em);admin=em===ADMIN_EMAIL.toLowerCase()||(!ad.error&&ad.data.length>0);$('#navat').hidden=!admin;$('#navdf').hidden=!admin;$('#naveq').hidden=!admin;me=em;
+  if(!s){lgId=null;try{sessionStorage.removeItem('yv_in')}catch(e){}loaded=false;accs=[];accsAll=[];pays=[];admin=false;$('#navat').hidden=true;$('#navdf').hidden=true;$('#naveq').hidden=true;people={};me='';$('#av').textContent='?';$('#un').textContent='—';if(['atividade','definicoes','perfil','equipa'].includes(tab))tab='painel';$('#who').textContent='';msg('Inicie sessão para ver os dados.');if(chan){sb.removeChannel(chan);chan=null}return}
+  const em=(s.user.email||'').toLowerCase();const rp=await sb.rpc('is_admin');let isAd=rp.data===true;
+  if(rp.error){const t=await sb.from('admins').select('email').ilike('email',em);isAd=!t.error&&t.data.length>0}
+  admin=em===ADMIN_EMAIL.toLowerCase()||isAd;$('#navat').hidden=!admin;$('#navdf').hidden=!admin;$('#naveq').hidden=!admin;me=em;
   $('#who').textContent=(em.endsWith('@example.com')?em.split('@')[0]:em)+' · '+(admin?'Administrador':'Equipa');
   const dn=em.split('@')[0],Dn=dn.charAt(0).toUpperCase()+dn.slice(1);$('#un').textContent=Dn;$('#us').textContent=admin?'Administrador':'Equipa';$('#av').textContent=Dn.charAt(0);
   await loadPeople();await load();loadPay();loadCfg();logLogin(s);
